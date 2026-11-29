@@ -68,6 +68,11 @@
         <input id="i-navn" name="navn" required maxlength="80" autocomplete="off">
         <label for="i-email">E-mail</label>
         <input id="i-email" name="email" type="email" required autocomplete="off">
+        <div class="felter-form tre">
+          <div><label for="i-telefon">Telefon <span class="muted">(valgfri)</span></label><input id="i-telefon" name="telefon" type="tel" autocomplete="off" maxlength="20"></div>
+          <div><label for="i-foedt">Fødselsdato <span class="muted">(valgfri)</span></label><input id="i-foedt" name="foedselsdato" type="date" min="1900-01-01"></div>
+          <div><label for="i-indmeldt">Indmeldt <span class="muted">(valgfri)</span></label><input id="i-indmeldt" name="indmeldt" type="date" min="1900-01-01"></div>
+        </div>
         <label for="i-rolle">Rolle</label>
         <select id="i-rolle" name="rolle">
           <option value="medlem">Medlem – kan tage vagter og skrive beskeder</option>
@@ -99,11 +104,19 @@
     </div>
 
     <section class="afsnit" aria-labelledby="t-medlemmer">
-      <h2 id="t-medlemmer">Medlemmer <span class="muted lille" id="antal"></span></h2>
-      <p class="muted">Skift rolle i listen; ændringen gemmes med det samme. Har et medlem glemt sin adgangskode, så tryk "Login-link" og send det. "Fjern" sletter medlemmets konto.</p>
+      <div class="afsnit-hoved">
+        <h2 id="t-medlemmer">Medlemmer <span class="muted lille" id="antal"></span></h2>
+        <button class="btn sm alt" type="button" id="print-medlemmer">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          Udskriv medlemsliste
+        </button>
+      </div>
+      <p class="muted">Tryk <b>"Ret"</b> for at tilføje eller ændre telefon, fødselsdato og indmeldelsesdato. Skift rolle i listen; ændringen gemmes med det samme. Har et medlem glemt sin adgangskode, så tryk "Login-link" og send det. "Fjern" sletter medlemmets konto og alle oplysninger.</p>
+      <p class="muted lille">🔒 Telefon, fødselsdato og indmeldelsesdato kan kun ses af bestyrelsen.</p>
       <div id="medlemmer"><p class="muted">Henter …</p></div>
     </section>
   </div>
+  <section class="print-ark" id="print-medlemsliste" aria-hidden="true"></section>
 </main>
 
 <!-- FÆLLES:FOD -->

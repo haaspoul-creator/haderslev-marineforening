@@ -181,3 +181,8 @@ create table if not exists login_anmodninger (
 create index if not exists login_anmodninger_aaben on login_anmodninger (besvaret, oprettet desc);
 -- Bestyrelsen har lavet et login-link til anmodningen (anmodningen lukkes først, når linket er brugt)
 alter table login_anmodninger add column if not exists link_lavet timestamptz;
+
+-- Medlemsoplysninger, som kun bestyrelsen kan se (telefon kan medlemmet selv rette under Min profil)
+alter table brugere add column if not exists telefon text check (char_length(telefon) <= 20);
+alter table brugere add column if not exists foedselsdato date;
+alter table brugere add column if not exists indmeldt date;
