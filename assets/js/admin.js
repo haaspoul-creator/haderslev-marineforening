@@ -213,7 +213,7 @@ async function hentMedlemmer() {
   senesteMedlemmer = data;
   el.append(h("div", { class: "tabel-ramme", tabindex: "0", role: "region", "aria-label": "Medlemmer" },
     h("table", { class: "tabel bred" }, h("thead", {}, h("tr", {}, ["Navn", "Telefon", "Fødselsdato", "Indmeldt", "Rolle", "Handling"].map((k) => h("th", { scope: "col" }, k)))), tb)));
-  $("#antal").textContent = `${data.length} brugere`;
+  $("#antal").textContent = `${data.length} medlemmer`;
 }
 
 $("#inviter").addEventListener("submit", async (e) => {

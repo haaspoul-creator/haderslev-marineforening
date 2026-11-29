@@ -82,13 +82,13 @@ const valgfriDato = (v, navn) => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Fejl(400, `Ugyldig ${navn}.`);
   const [y, m, d] = v.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d));
   if (t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d || y < 1900) throw new Fejl(400, `Ugyldig ${navn}.`);
-  if (v > new Date().toISOString().slice(0, 10)) throw new Fejl(400, `${navn[0].toUpperCase() + navn.slice(1)} kan ikke ligge i fremtiden.`);
+  if (v > new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" })) throw new Fejl(400, `${navn[0].toUpperCase() + navn.slice(1)} kan ikke ligge i fremtiden.`);
   return v;
 };
 const telefonNr = (v) => {
   const s = String(v ?? "").trim().replace(/\s+/g, " ");
   if (!s) return null;
-  if (!/^\+?[\d ()-]{6,20}$/.test(s) || (s.match(/\d/g) || []).length < 6) throw new Fejl(400, "Skriv et gyldigt telefonnummer, fx 40 94 73 75.");
+  if (s.length > 20 || !/^\+?[\d ()-]{6,20}$/.test(s) || (s.match(/\d/g) || []).length < 6) throw new Fejl(400, "Skriv et gyldigt telefonnummer, fx 40 94 73 75.");
   return s;
 };
 // Medlemsoplysninger fra en formular. Kun de felter, der er sendt med, ændres.

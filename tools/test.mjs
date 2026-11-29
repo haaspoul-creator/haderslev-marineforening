@@ -406,6 +406,9 @@ tjek("admin kan rette oplysningerne når som helst", ok(await admin("/medlemmer/
 tjek("tomt felt fjerner oplysningen", ok(await admin("/medlemmer/" + oleId, "PATCH", { telefon: "" })) && (ole = await oleR()).telefon === null && ole.foedselsdato === "1951-03-13");
 tjek("ugyldig fødselsdato afvises", (await admin("/medlemmer/" + oleId, "PATCH", { foedselsdato: "1951-02-30" })).status === 400);
 tjek("fødselsdato i fremtiden afvises", (await admin("/medlemmer/" + oleId, "PATCH", { foedselsdato: "2999-01-01" })).status === 400);
+tjek("for langt telefonnummer afvises med tydelig besked", (await admin("/medlemmer/" + oleId, "PATCH", { telefon: "+" + "1".repeat(20) })).data?.fejl?.includes("telefonnummer") ?? false);
+tjek("29. februar i skudår accepteres", ok(await admin("/medlemmer/" + oleId, "PATCH", { foedselsdato: "1952-02-29" })));
+tjek("anonyme kan IKKE se medlemslisten", (await anon("/medlemmer")).status === 401);
 tjek("ugyldigt telefonnummer afvises", (await admin("/medlemmer/" + oleId, "PATCH", { telefon: "ring<script>" })).status === 400);
 tjek("admin kan rette egne oplysninger (men ikke egen rolle)", ok(await admin("/medlemmer/" + (await admin("/mig")).data.bruger.id, "PATCH", { telefon: "12 34 56 78" })));
 const oleM = await medlem("Ole Nabo", "olenabo@test.dk");
