@@ -118,8 +118,11 @@
         <p style="margin:0">E-mail: <b id="profil-email"></b><br>Rolle: <b id="profil-rolle"></b></p>
         <label for="profil-navn">Navn, som de andre medlemmer ser det</label>
         <input id="profil-navn" name="navn" autocomplete="name" maxlength="80" required>
+        <label for="profil-telefon">Telefon <span class="muted">(valgfri)</span></label>
+        <input id="profil-telefon" name="telefon" type="tel" autocomplete="tel" maxlength="20" aria-describedby="profil-telefon-hjaelp">
+        <p class="hjaelp" id="profil-telefon-hjaelp">Kun bestyrelsen kan se dit telefonnummer.</p>
         <div class="form-handling">
-          <button class="btn" type="submit">Gem navn</button>
+          <button class="btn" type="submit">Gem</button>
           <button class="btn alt sm" type="button" id="skift-kode">Skift adgangskode</button>
           <button class="btn alt sm" type="button" id="log-ud">Log ud</button>
         </div>

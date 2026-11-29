@@ -707,3 +707,13 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .fejl-tekst { color: var(--fejl); font-weight: 600; }
 .video-hjaelp { margin-bottom: 22px; }
 .video-hjaelp summary { cursor: pointer; }
+/* Medlemsliste */
+.afsnit-hoved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.afsnit-hoved h2 { margin-bottom: 0; }
+#ret-status { margin: 10px 0 0; }
+@media print {
+  .medlemsliste thead th { width: auto !important; }
+  .medlemsliste td { font-size: 10pt; }
+}
+.anm-ikke-aktiv { color: var(--orange-moerk, #a35a00); font-weight: 600; }
+#medlemmer select { min-width: 150px; }

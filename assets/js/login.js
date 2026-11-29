@@ -100,6 +100,7 @@ $("#glemt-email").addEventListener("input", (e) => { e.target.dataset.rettet = "
 
 function visProfil(b) {
   $("#profil-navn").value = b.navn;
+  $("#profil-telefon").value = b.telefon || "";
   $("#profil-email").textContent = b.email;
   $("#profil-rolle").textContent = { admin: "Administrator", medlem: "Medlem", laeser: "Skrivebeskyttet (kan kun læse)" }[b.rolle] || b.rolle;
   vis("trin-profil");
@@ -142,8 +143,8 @@ $("#ny-kode-form").addEventListener("submit", async (e) => {
 $("#profil-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
-    await api("/mig", { metode: "PATCH", data: { navn: e.target.navn.value } });
-    visStatus(status, "Dit navn er gemt.", "ok");
+    await api("/mig", { metode: "PATCH", data: { navn: e.target.navn.value, telefon: e.target.telefon.value } });
+    visStatus(status, "Dine oplysninger er gemt.", "ok");
     const n = document.querySelector("#bruger .navn"); if (n) n.textContent = e.target.navn.value.trim();
   }
   catch (err) { visStatus(status, fejlTekst(err), "fejl"); }

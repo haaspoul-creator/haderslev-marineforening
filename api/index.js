@@ -76,12 +76,35 @@ const dato = (v, navn = "dato") => {
 };
 const tid = (v) => (v ? (typeof v === "string" && /^\d{2}:\d{2}$/.test(v) ? v : (() => { throw new Fejl(400, "Ugyldigt tidspunkt."); })()) : null);
 const ROLLER = ["admin", "medlem", "laeser"];
+// Valgfri dato (tom = ingen): fødselsdato og indmeldelsesdato. Skal ligge mellem år 1900 og i dag.
+const valgfriDato = (v, navn) => {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Fejl(400, `Ugyldig ${navn}.`);
+  const [y, m, d] = v.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d));
+  if (t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d || y < 1900) throw new Fejl(400, `Ugyldig ${navn}.`);
+  if (v > new Date().toISOString().slice(0, 10)) throw new Fejl(400, `${navn[0].toUpperCase() + navn.slice(1)} kan ikke ligge i fremtiden.`);
+  return v;
+};
+const telefonNr = (v) => {
+  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  if (!s) return null;
+  if (!/^\+?[\d ()-]{6,20}$/.test(s) || (s.match(/\d/g) || []).length < 6) throw new Fejl(400, "Skriv et gyldigt telefonnummer, fx 40 94 73 75.");
+  return s;
+};
+// Medlemsoplysninger fra en formular. Kun de felter, der er sendt med, ændres.
+const medlemsFelter = (body) => {
+  const f = {};
+  if ("telefon" in body) f.telefon = telefonNr(body.telefon);
+  if ("foedselsdato" in body) f.foedselsdato = valgfriDato(body.foedselsdato, "fødselsdato");
+  if ("indmeldt" in body) f.indmeldt = valgfriDato(body.indmeldt, "indmeldelsesdato");
+  return f;
+};
 
 async function hentBruger(req) {
   const token = laesCookie(req);
   if (!token) return null;
   const [b] = await sql`
-    select b.id, b.email, b.navn, b.rolle, (s.ny_kode_til > now()) as fra_link, (b.kode_hash is not null) as har_kode
+    select b.id, b.email, b.navn, b.rolle, b.telefon, (s.ny_kode_til > now()) as fra_link, (b.kode_hash is not null) as har_kode
     from sessioner s join brugere b on b.id = s.bruger_id
     where s.token_hash = ${hash(token)} and s.udloeber > now()`;
   return b || null;
@@ -224,8 +247,11 @@ rute("POST", "/aktiver", async ({ body, res }) => {
 // Min profil
 rute("PATCH", "/mig", async ({ bruger, body }) => {
   kraevLogin(bruger);
-  const navn = tekst(body.navn, 80, "navn", true);
-  await sql`update brugere set navn = ${navn} where id = ${bruger.id}`;
+  // Medlemmet kan selv rette sit navn og sit telefonnummer.
+  const f = {};
+  if ("navn" in body || !("telefon" in body)) f.navn = tekst(body.navn, 80, "navn", true);
+  if ("telefon" in body) f.telefon = telefonNr(body.telefon);
+  await sql`update brugere set ${sql(f)} where id = ${bruger.id}`;
   return { ok: true };
 });
 rute("POST", "/mig/kode", async ({ req, bruger, body }) => {
@@ -470,23 +496,33 @@ rute("DELETE", "/nyheder/:id", async ({ bruger, p }) => { kraevAdmin(bruger); aw
 // Medlemmer (kun administratorer)
 rute("GET", "/medlemmer", async ({ bruger }) => {
   kraevAdmin(bruger);
-  return sql`select id, navn, email, rolle, kode_hash is not null aktiv from brugere order by navn`;
+  return sql`select id, navn, email, rolle, kode_hash is not null aktiv, telefon, foedselsdato::text, indmeldt::text
+    from brugere order by navn`;
 });
 rute("POST", "/medlemmer", async ({ bruger, body }) => {
   kraevAdmin(bruger);
   const email = tekst(body.email, 200, "e-mail", true).toLowerCase();
   if (!/^[^@\s?&#/\\]+@[^@\s?&#/\\]+\.[^@\s?&#/\\]+$/.test(email)) throw new Fejl(400, "Skriv en gyldig e-mail.");
   const rolle = ROLLER.includes(body.rolle) ? body.rolle : "medlem";
-  const [b] = await sql`insert into brugere (email, navn, rolle) values (${email}, ${tekst(body.navn, 80, "navn", true)}, ${rolle})
+  const f = medlemsFelter(body);
+  const [b] = await sql`insert into brugere (email, navn, rolle, telefon, foedselsdato, indmeldt)
+    values (${email}, ${tekst(body.navn, 80, "navn", true)}, ${rolle}, ${f.telefon ?? null}, ${f.foedselsdato ?? null}, ${f.indmeldt ?? null})
     on conflict (email) do nothing returning id`;
   if (!b) throw new Fejl(409, "Der findes allerede et medlem med den e-mail.");
   return { token: await nytLink(b.id) };
 });
 rute("PATCH", "/medlemmer/:id", async ({ bruger, body, p }) => {
   kraevAdmin(bruger);
-  if (String(p.id) === String(bruger.id)) throw new Fejl(400, "Du kan ikke ændre din egen rolle.");
-  if (!ROLLER.includes(body.rolle)) throw new Fejl(400, "Ukendt rolle.");
-  await sql`update brugere set rolle = ${body.rolle} where id = ${p.id}`;
+  // Rolle og/eller telefon, fødselsdato og indmeldelsesdato. Alt tjekkes, før noget gemmes.
+  const f = medlemsFelter(body);
+  if ("rolle" in body) {
+    if (String(p.id) === String(bruger.id)) throw new Fejl(400, "Du kan ikke ændre din egen rolle.");
+    if (!ROLLER.includes(body.rolle)) throw new Fejl(400, "Ukendt rolle.");
+    f.rolle = body.rolle;
+  }
+  if (!Object.keys(f).length) throw new Fejl(400, "Intet at gemme.");
+  const r = await sql`update brugere set ${sql(f)} where id = ${p.id} returning id`;
+  if (!r.length) throw new Fejl(404, "Medlemmet findes ikke.");
   return { ok: true };
 });
 rute("POST", "/medlemmer/:id/link", async ({ bruger, p }) => {

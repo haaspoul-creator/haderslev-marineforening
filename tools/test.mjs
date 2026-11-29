@@ -395,6 +395,30 @@ tjek("igen: ingen dubletter", (await admin("/vagter/loerdage", "POST", { aar: na
 tjek("medlemmer kan IKKE tilføje lørdage", (await (await medlem("Lør Lars", "loerlars@test.dk")).k("/vagter/loerdage", "POST", { aar: naesteAar, titel: "X", pladser: 2 })).status === 403);
 tjek("urimeligt år afvises", (await admin("/vagter/loerdage", "POST", { aar: 1999, titel: "X", pladser: 2 })).status === 400);
 
+// Medlemsoplysninger: telefon, fødselsdato og indmeldelsesdato (kun bestyrelsen)
+const ny = await admin("/medlemmer", "POST", { navn: "Ole Oplys", email: "ole@test.dk", rolle: "medlem", telefon: "40 94 73 75", foedselsdato: "1951-03-12", indmeldt: "1998-06-01" });
+const oleId = (await admin("/medlemmer")).data.find((m) => m.email === "ole@test.dk").id;
+const oleR = () => admin("/medlemmer").then((r) => r.data.find((m) => m.email === "ole@test.dk"));
+let ole = await oleR();
+tjek("admin opretter medlem med telefon, fødselsdato og indmeldelsesdato", ok(ny) && ole.telefon === "40 94 73 75" && ole.foedselsdato === "1951-03-12" && ole.indmeldt === "1998-06-01");
+tjek("admin kan rette oplysningerne når som helst", ok(await admin("/medlemmer/" + oleId, "PATCH", { telefon: "+45 22 33 44 55", foedselsdato: "1951-03-13", indmeldt: "1999-01-01" }))
+  && (ole = await oleR()).telefon === "+45 22 33 44 55" && ole.foedselsdato === "1951-03-13" && ole.indmeldt === "1999-01-01" && ole.rolle === "medlem");
+tjek("tomt felt fjerner oplysningen", ok(await admin("/medlemmer/" + oleId, "PATCH", { telefon: "" })) && (ole = await oleR()).telefon === null && ole.foedselsdato === "1951-03-13");
+tjek("ugyldig fødselsdato afvises", (await admin("/medlemmer/" + oleId, "PATCH", { foedselsdato: "1951-02-30" })).status === 400);
+tjek("fødselsdato i fremtiden afvises", (await admin("/medlemmer/" + oleId, "PATCH", { foedselsdato: "2999-01-01" })).status === 400);
+tjek("ugyldigt telefonnummer afvises", (await admin("/medlemmer/" + oleId, "PATCH", { telefon: "ring<script>" })).status === 400);
+tjek("admin kan rette egne oplysninger (men ikke egen rolle)", ok(await admin("/medlemmer/" + (await admin("/mig")).data.bruger.id, "PATCH", { telefon: "12 34 56 78" })));
+const oleM = await medlem("Ole Nabo", "olenabo@test.dk");
+tjek("medlemmer kan IKKE se medlemslisten", (await oleM.k("/medlemmer")).status === 403);
+tjek("medlemmer kan IKKE rette andres oplysninger", (await oleM.k("/medlemmer/" + oleId, "PATCH", { telefon: "11111111" })).status === 403);
+tjek("medlem kan rette sit eget telefonnummer", ok(await oleM.k("/mig", "PATCH", { navn: "Ole Nabo", telefon: "50 60 70 80" })) && (await oleM.k("/mig")).data.bruger.telefon === "50 60 70 80");
+tjek("medlem kan IKKE sætte egen fødselsdato/rolle via /mig", ok(await oleM.k("/mig", "PATCH", { navn: "Ole Nabo", rolle: "admin", foedselsdato: "1950-01-01" }))
+  && (await admin("/medlemmer")).data.find((m) => m.email === "olenabo@test.dk").rolle === "medlem"
+  && (await admin("/medlemmer")).data.find((m) => m.email === "olenabo@test.dk").foedselsdato === null);
+const offentligt = JSON.stringify([(await anon("/arrangementer")).data, (await oleM.k("/vagter")).data, (await oleM.k("/beskeder")).data]);
+tjek("telefonnumre og fødselsdatoer findes ikke i andre svar", !offentligt.includes("22 33 44 55") && !offentligt.includes("1951-03-13") && !offentligt.includes("12 34 56 78"));
+tjek("når et medlem fjernes, slettes oplysningerne", ok(await admin("/medlemmer/" + oleId, "DELETE")) && (await sql`select 1 from brugere where email = 'ole@test.dk'`).length === 0);
+
 // Statiske filer beskyttet
 for (const sti of ["/api/index.js", "/tools/test.mjs", "/api/_skema.sql", "/package.json"]) {
   const r = await fetch(B + sti);
