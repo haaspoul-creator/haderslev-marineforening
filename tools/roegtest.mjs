@@ -165,6 +165,21 @@ try {
   await frem.goto(B + "/log-ind/?link=" + "x".repeat(43));
   await frem.waitForSelector("#trin-login:not([hidden])");
   tjek("et ugyldigt link viser en venlig besked og 'Glemt adgangskode?'", (await frem.textContent("#status")).includes("Glemt adgangskode") && !frem.url().includes("link="));
+  // Nyt link til Anna: virker med "tilbage", og et udløbet link giver en venlig besked
+  const hdr = { "Content-Type": "application/json", Cookie: adminCookie, Origin: B };
+  const annaId = (await (await fetch(B + "/api/medlemmer", { headers: hdr })).json()).find((x) => x.email === "anna@test.dk").id;
+  const annaTok = (await (await fetch(B + `/api/medlemmer/${annaId}/link`, { method: "POST", headers: hdr })).json()).token;
+  const anna = await side();
+  await anna.goto(B + `/log-ind/?link=${annaTok}&tilbage=/vagter/`);
+  await anna.waitForURL(B + "/vagter/");
+  tjek("link med 'tilbage' logger ind og sender videre til den rigtige side", (await anna.textContent("#bruger")).includes("Anna"));
+  const db = postgres(DB, { onnotice: () => {} });
+  await db`update links set udloeber = now() - interval '1 minute' where bruger_id = ${annaId}`;
+  await db.end();
+  const gammel = await side();
+  await gammel.goto(B + `/log-ind/?link=${annaTok}`);
+  await gammel.waitForSelector("#trin-login:not([hidden])");
+  tjek("et udløbet link viser en venlig besked", (await gammel.textContent("#status")).includes("for gammelt"));
   const igen = await side();
   await igen.goto(B + "/log-ind/");
   await igen.fill("#login-email", "bent@test.dk");

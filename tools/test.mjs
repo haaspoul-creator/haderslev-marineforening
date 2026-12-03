@@ -347,6 +347,7 @@ const [sessRaekke] = await sql`select max(extract(epoch from udloeber - now()) /
 tjek("man forbliver logget ind i et år", sessRaekke.dage > 364);
 tjek("ugyldigt link afvises", (await klient()("/link/log-ind", "POST", { token: "x".repeat(43) })).status === 404);
 tjek("efter login via link kan man vælge ny kode uden den gamle", ok(await viaLink("/mig/kode", "POST", { kode: "LinkKode123" })));
+tjek("når man har valgt adgangskode, virker login-linket ikke længere (kan ikke misbruges)", (await klient()("/link/log-ind", "POST", { token: lnk })).status === 404);
 tjek("...men kun én gang (bagefter kræves den gamle)", (await viaLink("/mig/kode", "POST", { kode: "AndenKode123" })).status === 403);
 tjek("andre enheder blev logget ud ved den nye kode", (await lm.k("/mig")).data.bruger === null);
 const lm2 = klient();
