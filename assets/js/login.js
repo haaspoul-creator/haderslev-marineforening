@@ -32,7 +32,11 @@ const tilbageTil = () => {
       location.replace(til === "/" ? "/?logget-ind" : til); // hel sideindlæsning, så menuen viser navnet
     } catch (e) {
       const b = await hentBruger();
-      visStatus(status, "Linket er for gammelt eller virker ikke længere." + (b ? ` Du er logget ind som ${b.navn}.` : " Bed bestyrelsen om et nyt, eller tryk \"Glemt adgangskode?\" herunder."), "fejl");
+      // Netværksfejl o.l. er ikke et dårligt link: vis den almindelige fejltekst.
+      const daarligtLink = e.message === "ugyldigt" || e.status === 404;
+      visStatus(status, daarligtLink
+        ? "Linket er for gammelt eller virker ikke længere." + (b ? ` Du er logget ind som ${b.navn}.` : " Bed bestyrelsen om et nyt, eller tryk \"Glemt adgangskode?\" herunder.")
+        : fejlTekst(e) + " Prøv at trykke på linket igen om lidt.", "fejl");
       if (b) visProfil(b); else vis("trin-login");
     }
     return;
@@ -90,7 +94,7 @@ $("#ny-kode-form").addEventListener("submit", async (e) => {
   if (!$("#nuv-felt").hidden && !f.nuvaerende.value) { visStatus(status, "Skriv din nuværende adgangskode.", "fejl"); f.nuvaerende.focus(); return; }
   try {
     await api("/mig/kode", { metode: "POST", data: { nuvaerende: f.nuvaerende.value, kode: f.kode1.value } });
-    visStatus(status, "Din nye adgangskode er gemt.", "ok");
+    visStatus(status, "Din nye adgangskode er gemt. Fremover logger du ind med din e-mail og adgangskode – dit gamle login-link virker ikke længere.", "ok");
     f.reset();
     visProfil((await api("/mig")).bruger);
   } catch (err) { visStatus(status, fejlTekst(err), "fejl"); }

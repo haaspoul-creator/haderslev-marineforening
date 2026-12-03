@@ -120,7 +120,7 @@ const kraevAdmin = (b) => { kraevLogin(b); if (b.rolle !== "admin") throw new Fe
 
 async function nytLink(brugerId) {
   const token = nyToken();
-  // Ældre links bliver ved med at virke, til de er brugt eller udløbet – så det gør ikke noget at trykke to gange.
+  // Linket virker i 3 måneder og kan bruges igen. Ældre links lukkes, når et nyere bliver brugt.
   await sql`insert into links (token_hash, bruger_id, udloeber) values (${hash(token)}, ${brugerId}, now() + ${LINK_DAGE + " days"}::interval)`;
   return token;
 }
@@ -173,8 +173,7 @@ rute("POST", "/log-ud", async ({ req, res }) => {
   return { ok: true };
 });
 
-// Personligt link: se hvem det tilhører, og vælg adgangskode
-// Siden viser "Log ind som …"-knappen først, så mailprogrammer, der åbner links for at tjekke dem, ikke bruger linket op.
+// Personligt link: tjek om det virker (uden at logge ind). Svarer altid 200, så et gammelt link ikke giver fejl i browseren.
 rute("POST", "/link", async ({ body }) => {
   const [l] = await sql`select b.navn, b.email from links l join brugere b on b.id = l.bruger_id
     where l.token_hash = ${hash(String(body.token || ""))} and l.udloeber > now()`;
@@ -265,6 +264,8 @@ rute("POST", "/mig/kode", async ({ req, bruger, body }) => {
   await sql`update brugere set kode_hash = ${await hashKode(kode)} where id = ${bruger.id}`;
   await sql`delete from sessioner where bruger_id = ${bruger.id} and token_hash <> ${hash(laesCookie(req))}`; // log andre enheder ud
   await sql`update sessioner set ny_kode_til = null where token_hash = ${hash(laesCookie(req))}`;
+  // Har man valgt en adgangskode, lukkes ens login-links. Så kan et link, der er havnet hos andre, ikke bruges til at overtage kontoen.
+  await sql`delete from links where bruger_id = ${bruger.id}`;
   return { ok: true };
 });
 
@@ -720,7 +721,7 @@ const sikrSkema = () => (skemaKlar ||= (async () => {
   });
   // Dataminimering (ved hver opstart): slet gamle data, der ikke længere skal bruges.
   await sql`delete from login_forsoeg where tid < now() - interval '1 day'`;
-  await sql`delete from login_anmodninger where oprettet < now() - interval '30 days'`;
+  await sql`delete from login_anmodninger where oprettet < now() - interval '120 days'`;
   await sql`delete from sessioner where udloeber < now()`;
   await sql`delete from links where udloeber < now()`;
   await sql`delete from arrangement_tilmeldinger t using arrangementer a where a.id = t.arrangement_id and a.dato < current_date - 90`;
