@@ -717,3 +717,4 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 }
 .anm-ikke-aktiv { color: var(--orange-moerk, #a35a00); font-weight: 600; }
 #medlemmer select { min-width: 150px; }
+.velkommen-note { margin: 0 0 20px; font-size: 18px; }

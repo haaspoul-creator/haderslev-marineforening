@@ -159,9 +159,15 @@ smal.addEventListener("change", kontoFold);
       erAdmin(b) ? h("a", { href: "/administration/", id: "admin-link" }, "Administration") : null,
       h("button", { type: "button", onclick: logUd }, "Log ud"))));
   kontoFold();
+  // Kommer man fra et login-link, får man en tydelig velkomst øverst på siden.
+  if (new URLSearchParams(location.search).has("logget-ind")) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    $("main")?.prepend(h("div", { class: "note ok velkommen-note", role: "status" },
+      h("b", {}, `✓ Velkommen, ${b.navn}!`), " Du er logget ind og forbliver logget ind på denne enhed."));
+  }
   // Administratorer får et tal i menuen, når nogen har bedt om et login-link.
   if (erAdmin(b)) api("/anmodninger").then((alle) => {
-    const n = alle.filter((a) => !a.link_lavet || Date.now() - new Date(a.link_lavet) > 7 * 864e5).length;
+    const n = alle.filter((a) => !a.link_lavet || Date.now() - new Date(a.link_lavet) > 90 * 864e5).length;
     if (!n) return;
     const tal = () => h("span", { class: "maerke anm-tal", "aria-label": `${n} venter på login-link` }, String(n));
     $("#admin-link")?.append(" ", tal());

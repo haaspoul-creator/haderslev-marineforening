@@ -1,4 +1,4 @@
-// Log ind, login-link (logger direkte ind), "Glemt adgangskode?" og "Min profil".
+// Log ind, login-link (ét tryk = logget ind), "Glemt adgangskode?" og "Min profil".
 import { api, $, visStatus, fejlTekst, hentBruger, logUd } from "./app.js";
 
 const status = $("#status");
@@ -19,66 +19,27 @@ const tilbageTil = () => {
     return u.origin === location.origin ? u.pathname + u.search + u.hash : "/";
   } catch { return "/"; }
 };
-let tilstand = "link"; // "link" | "skift"
-
 (async () => {
   if (linkToken) {
-    // Fjern koden fra adresselinjen, så den ikke gemmes i historikken.
-    history.replaceState(null, "", "/log-ind/");
-    let ejer;
-    try { ejer = await api("/link", { metode: "POST", data: { token: linkToken } }); }
-    catch (e) { visStatus(status, fejlTekst(e), "fejl"); vis("trin-login"); return; }
-    if (!ejer.gyldig) {
+    // Login-link: ét tryk på linket, så er man logget ind. Ingen knapper, ingen adgangskode.
+    history.replaceState(null, "", "/log-ind/"); // fjern koden fra adresselinjen
+    vis("trin-venter");
+    try {
+      // Tjek først, om linket virker (svarer pænt uden fejl i browseren, hvis det er for gammelt).
+      if (!(await api("/link", { metode: "POST", data: { token: linkToken } })).gyldig) throw new Error("ugyldigt");
+      await api("/link/log-ind", { metode: "POST", data: { token: linkToken } });
+      const til = tilbageTil();
+      location.replace(til === "/" ? "/?logget-ind" : til); // hel sideindlæsning, så menuen viser navnet
+    } catch (e) {
       const b = await hentBruger();
-      visStatus(status, "Linket er brugt eller for gammelt." + (b ? ` Du er logget ind som ${b.navn}.` : " Tryk \"Glemt adgangskode?\" herunder for at få et nyt."), "fejl");
+      visStatus(status, "Linket er for gammelt eller virker ikke længere." + (b ? ` Du er logget ind som ${b.navn}.` : " Bed bestyrelsen om et nyt, eller tryk \"Glemt adgangskode?\" herunder."), "fejl");
       if (b) visProfil(b); else vis("trin-login");
-      return;
     }
-    // Vis en knap først: nogle mailprogrammer åbner links for at tjekke dem, og så må linket ikke blive brugt op.
-    $("#lk-titel").textContent = `Hej ${ejer.navn}!`;
-    $("#lk-knap").textContent = `Log ind som ${ejer.navn}`;
-    $("#lk-knap").addEventListener("click", async () => {
-      $("#lk-knap").disabled = true;
-      try {
-        await api("/link/log-ind", { metode: "POST", data: { token: linkToken } });
-        location.replace("/log-ind/?velkommen"); // hel sideindlæsning, så menuen viser, at man er logget ind
-      } catch (e) { visStatus(status, fejlTekst(e), "fejl"); vis("trin-login"); }
-    });
-    vis("trin-link");
     return;
   }
   const b = await hentBruger();
-  if (b && params.has("velkommen")) { history.replaceState(null, "", "/log-ind/"); visVelkommen(b); }
-  else if (b) visProfil(b); else vis("trin-login");
+  if (b) visProfil(b); else vis("trin-login");
 })();
-
-// Efter login via link: man er logget ind. En ny adgangskode er frivillig (men foreslås for nye medlemmer).
-function visVelkommen(l) {
-  $("#vk-titel").textContent = `Velkommen, ${l.navn}!`;
-  if (!l.har_kode) {
-    $("#vk-spoerg").textContent = "Vælg en adgangskode";
-    $("#vk-hjaelp").textContent = "Så kan du logge ind igen uden link. Du kan også springe over og bare bruge et nyt login-link næste gang.";
-    $("#vk-navn-felt").hidden = false;
-    $("#vk-navn").value = l.navn;
-  }
-  $("#vk-spring").href = tilbageTil() === "/" ? "/vagter/" : tilbageTil();
-  vis("trin-velkommen");
-}
-
-$("#vk-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const f = e.target;
-  if (f.kode1.value.length < 8) { visStatus(status, "Adgangskoden skal være mindst 8 tegn – eller tryk \"Spring over\".", "fejl"); f.kode1.focus(); return; }
-  if (f.kode1.value !== f.kode2.value) { visStatus(status, "De to adgangskoder er ikke ens.", "fejl"); f.kode2.focus(); return; }
-  try {
-    if (!$("#vk-navn-felt").hidden && f.navn.value.trim()) await api("/mig", { metode: "PATCH", data: { navn: f.navn.value } });
-    await api("/mig/kode", { metode: "POST", data: { kode: f.kode1.value } });
-    visStatus(status, "Din adgangskode er gemt.", "ok");
-    setTimeout(() => { location.href = $("#vk-spring").getAttribute("href"); }, 1000);
-  } catch (err) {
-    visStatus(status, err.status === 403 ? "Der er gået mere end 30 minutter, siden du trykkede på linket, så adgangskoden blev ikke gemt. Du er stadig logget ind – tryk \"Spring over\". Vil du have en ny adgangskode, så bed bestyrelsen om et nyt login-link." : fejlTekst(err), "fejl");
-  }
-});
 
 $("#glemt-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -126,18 +87,12 @@ $("#ny-kode-form").addEventListener("submit", async (e) => {
   const f = e.target;
   if (f.kode1.value.length < 8) { visStatus(status, "Adgangskoden skal være mindst 8 tegn.", "fejl"); return; }
   if (f.kode1.value !== f.kode2.value) { visStatus(status, "De to adgangskoder er ikke ens.", "fejl"); return; }
+  if (!$("#nuv-felt").hidden && !f.nuvaerende.value) { visStatus(status, "Skriv din nuværende adgangskode.", "fejl"); f.nuvaerende.focus(); return; }
   try {
-    if (tilstand === "skift") {
-      if (!$("#nuv-felt").hidden && !f.nuvaerende.value) { visStatus(status, "Skriv din nuværende adgangskode.", "fejl"); f.nuvaerende.focus(); return; }
-      await api("/mig/kode", { metode: "POST", data: { nuvaerende: f.nuvaerende.value, kode: f.kode1.value } });
-      visStatus(status, "Din nye adgangskode er gemt.", "ok");
-      f.reset();
-      visProfil((await api("/mig")).bruger);
-      return;
-    }
-    await api("/aktiver", { metode: "POST", data: { token: linkToken, kode: f.kode1.value, navn: f.navn.value } });
-    visStatus(status, "Din adgangskode er gemt. Du er nu logget ind.", "ok");
-    setTimeout(() => { location.href = "/vagter/"; }, 1200);
+    await api("/mig/kode", { metode: "POST", data: { nuvaerende: f.nuvaerende.value, kode: f.kode1.value } });
+    visStatus(status, "Din nye adgangskode er gemt.", "ok");
+    f.reset();
+    visProfil((await api("/mig")).bruger);
   } catch (err) { visStatus(status, fejlTekst(err), "fejl"); }
 });
 
@@ -155,13 +110,11 @@ $("#profil-form").addEventListener("submit", async (e) => {
   catch (err) { visStatus(status, fejlTekst(err), "fejl"); }
 });
 $("#skift-kode").addEventListener("click", async () => {
-  tilstand = "skift";
   // Logget ind via login-link for nylig? Så skal man ikke kende den gamle adgangskode.
   const mig = (await api("/mig").catch(() => null))?.bruger;
   const fraLink = !!mig && (mig.fra_link || !mig.har_kode); // ingen gammel kode at skrive
   $("#ny-kode-titel").textContent = "Skift adgangskode";
   $("#ny-kode-intro").textContent = "Skriv din nye adgangskode to gange.";
-  $("#navn-felt").hidden = true;
   $("#nuv-felt").hidden = fraLink;
   $("#k-nuvaerende").required = !fraLink;
   vis("trin-ny-kode");

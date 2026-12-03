@@ -28,7 +28,7 @@ vindue.innerHTML = `
     <button class="vindue-luk" type="button" aria-label="Luk">×</button>
     <p class="eyebrow">Login-link</p>
     <h2 id="link-hvem"></h2>
-    <p class="muted" id="link-forklar">Send beskeden til medlemmet. Når medlemmet trykker på linket, er vedkommende logget ind. Linket virker i 7 dage.</p>
+    <p class="muted" id="link-forklar">Send beskeden til medlemmet. Når medlemmet trykker på linket, er vedkommende logget ind. Linket virker i 3 måneder.</p>
     <div class="send-knapper">
       <button class="btn" type="button" id="kopier-besked">📋 Kopier beskeden</button>
       <div class="smaa">
@@ -55,16 +55,16 @@ let besked = "";
 function visLink(navn, email, token) {
   const url = `${location.origin}/log-ind/?link=${token}`;
   const emne = "Dit login-link til Haderslev Marineforening";
-  besked = `Hej ${navn}\n\nHer er dit login-link til Haderslev Marineforenings hjemmeside. Tryk på linket, og tryk derefter på knappen "Log ind", så er du logget ind:\n\n${url}\n\nLinket virker i 7 dage.\n\nVenlig hilsen\nHaderslev Marineforening`;
+  besked = `Hej ${navn}\n\nHer er dit login-link til Haderslev Marineforenings hjemmeside. Tryk på linket, så er du logget ind:\n\n${url}\n\nLinket virker i 3 måneder.\n\nVenlig hilsen\nHaderslev Marineforening`;
   const q = encodeURIComponent;
   $("#link-hvem").textContent = `Send login-link til ${navn}`;
-  $("#link-forklar").textContent = `Send beskeden til ${navn} (${email}). Når ${navn} trykker på linket, er vedkommende logget ind. Linket virker i 7 dage.`;
+  $("#link-forklar").textContent = `Send beskeden til ${navn} (${email}). Når ${navn} trykker på linket, er vedkommende logget ind. Linket virker i 3 måneder.`;
   $("#link-felt").value = url;
   $("#outlook-link").href = `https://outlook.live.com/mail/0/deeplink/compose?to=${q(email)}&subject=${q(emne)}&body=${q(besked)}`;
   $("#gmail-link").href = `https://mail.google.com/mail/?view=cm&fs=1&to=${q(email)}&su=${q(emne)}&body=${q(besked)}`;
   $("#mail-link").href = `mailto:${q(email)}?subject=${q(emne)}&body=${q(besked)}`;
   $("#sms-link").hidden = !telefon;
-  $("#sms-link").href = `sms:?&body=${q(`Hej ${navn}. Her er dit login-link til Haderslev Marineforenings hjemmeside – tryk på det og så på "Log ind": ${url}`)}`;
+  $("#sms-link").href = `sms:?&body=${q(`Hej ${navn}. Her er dit login-link til Haderslev Marineforenings hjemmeside – tryk på det, så er du logget ind: ${url}`)}`;
   if (!vindue.open) vindue.showModal();
   $("#kopier-besked").focus();
 }
@@ -129,8 +129,8 @@ async function hentAnmodninger() {
   let data;
   try { data = await api("/anmodninger"); } catch { return; }
   $("#anmodninger").hidden = !data.length;
-  // Et link virker i 7 dage. Er det udløbet uden at være brugt, venter medlemmet igen.
-  for (const a of data) a.udloebet = !!a.link_lavet && Date.now() - new Date(a.link_lavet) > 7 * 864e5;
+  // Et link virker i 3 måneder. Er det udløbet uden at være brugt, venter medlemmet igen.
+  for (const a of data) a.udloebet = !!a.link_lavet && Date.now() - new Date(a.link_lavet) > 90 * 864e5;
   const venter = data.filter((a) => !a.link_lavet || a.udloebet).length;
   $("#anm-antal").textContent = venter;
   $("#anm-antal").hidden = !venter;
