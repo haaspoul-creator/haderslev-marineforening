@@ -63,42 +63,13 @@
       <p class="muted lille" style="margin-top:16px">Har du ikke en konto? Kontakt en fra bestyrelsen, så får du et login-link.</p>
     </section>
 
-    <section id="trin-link" data-trin hidden>
-      <div class="sidehoved"><h1 id="lk-titel">Hej!</h1><p>Tryk på knappen, så er du logget ind.</p></div>
-      <div class="kort link-kort">
-        <button class="btn stor" type="button" id="lk-knap">Log ind</button>
-        <p class="muted lille" id="lk-forkert">Er det ikke dig? Så luk siden.</p>
-      </div>
-    </section>
-
-    <section id="trin-velkommen" data-trin hidden>
-      <div class="sidehoved"><h1 id="vk-titel">Velkommen!</h1><p class="ok-tekst"><b>✓ Du er logget ind.</b></p></div>
-      <form class="kort" id="vk-form" novalidate>
-        <h2 id="vk-spoerg">Vil du vælge en ny adgangskode?</h2>
-        <p class="muted" id="vk-hjaelp">Det er frivilligt. Du kan altid få et nyt login-link, hvis du glemmer den.</p>
-        <div id="vk-navn-felt" hidden>
-          <label for="vk-navn">Dit navn, som de andre medlemmer ser det</label>
-          <input id="vk-navn" name="navn" autocomplete="name" maxlength="80">
-        </div>
-        <label for="vk-kode1">Ny adgangskode</label>
-        <input id="vk-kode1" name="kode1" type="password" autocomplete="new-password" minlength="8" aria-describedby="vk-kode-hjaelp">
-        <p class="hjaelp" id="vk-kode-hjaelp">Mindst 8 tegn.</p>
-        <label for="vk-kode2">Gentag adgangskode</label>
-        <input id="vk-kode2" name="kode2" type="password" autocomplete="new-password" minlength="8">
-        <div class="form-handling">
-          <button class="btn" type="submit">Gem adgangskode</button>
-          <a class="btn alt sm" id="vk-spring" href="/">Spring over</a>
-        </div>
-      </form>
+    <section id="trin-venter" data-trin hidden>
+      <div class="sidehoved"><h1>Logger dig ind …</h1><p>Et øjeblik.</p></div>
     </section>
 
     <section id="trin-ny-kode" data-trin hidden>
       <div class="sidehoved"><h1 id="ny-kode-titel">Vælg en adgangskode</h1><p id="ny-kode-intro"></p></div>
       <form class="kort" id="ny-kode-form">
-        <div id="navn-felt">
-          <label for="ny-navn" style="margin-top:0">Dit navn</label>
-          <input id="ny-navn" name="navn" autocomplete="name" maxlength="80">
-        </div>
         <div id="nuv-felt" hidden>
           <label for="k-nuvaerende">Nuværende adgangskode</label>
           <input id="k-nuvaerende" name="nuvaerende" type="password" autocomplete="current-password">

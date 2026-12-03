@@ -18,8 +18,8 @@ const sql = postgres(DB_URL, {
 });
 const SKEMA = readFileSync(new URL("./_skema.sql", import.meta.url), "utf8");
 
-const SESSION_DAGE = 60;
-const LINK_DAGE = 7; // login-links virker i 7 dage og kun én gang
+const SESSION_DAGE = 365; // man forbliver logget ind i et år (indtil man selv logger ud)
+const LINK_DAGE = 90; // login-links virker i 3 måneder og kan bruges igen (fx på både telefon og computer)
 const COOKIE = "hmf_session";
 
 // ---------- Hjælpere ----------
@@ -181,13 +181,15 @@ rute("POST", "/link", async ({ body }) => {
   // Svarer 200 (ikke 404), så et brugt link ikke giver fejl i browseren – siden viser selv en venlig besked.
   return l ? { gyldig: true, ...l } : { gyldig: false };
 });
-// Login-link: ét tryk, så er man logget ind. Linket kan kun bruges én gang.
+// Login-link: ét tryk, så er man logget ind. Linket virker i 3 måneder.
 // I 30 minutter efter må man vælge en ny adgangskode uden at kende den gamle.
 rute("POST", "/link/log-ind", async ({ body, res }) => {
-  const [l] = await sql`delete from links where token_hash = ${hash(String(body.token || ""))} and udloeber > now() returning bruger_id`;
-  if (!l) throw new Fejl(404, "Linket er brugt eller for gammelt. Tryk \"Glemt adgangskode?\" for at få et nyt.");
+  const th = hash(String(body.token || ""));
+  const [l] = await sql`select bruger_id, udloeber from links where token_hash = ${th} and udloeber > now()`;
+  if (!l) throw new Fejl(404, "Linket er for gammelt eller virker ikke længere. Bed bestyrelsen om et nyt, eller tryk \"Glemt adgangskode?\".");
   const [b] = await sql`select navn, email, kode_hash is not null har_kode from brugere where id = ${l.bruger_id}`;
-  await sql`delete from links where bruger_id = ${l.bruger_id}`; // andre ubrugte links til samme person lukkes
+  // Linket kan bruges igen, til det udløber. Ældre links til samme person lukkes (et nyere link bevares).
+  await sql`delete from links where bruger_id = ${l.bruger_id} and udloeber < ${l.udloeber}`;
   await sql`update login_anmodninger set besvaret = coalesce(besvaret, now()) where bruger_id = ${l.bruger_id}`;
   const token = nyToken();
   await sql`insert into sessioner (token_hash, bruger_id, udloeber, ny_kode_til)

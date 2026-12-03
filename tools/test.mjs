@@ -340,7 +340,11 @@ const lnk = (await admin(`/medlemmer/${lmId}/link`, "POST")).data.token;
 const viaLink = klient();
 const ll = await viaLink("/link/log-ind", "POST", { token: lnk });
 tjek("login-link logger direkte ind", ok(ll) && ll.data.navn === "Link Lis" && (await viaLink("/mig")).data.bruger.email === "linklis@test.dk");
-tjek("login-link virker kun én gang", (await klient()("/link/log-ind", "POST", { token: lnk })).status === 404);
+tjek("login-link kan bruges igen (fx på både telefon og computer)", ok(await klient()("/link/log-ind", "POST", { token: lnk })));
+const [lnkRaekke] = await sql`select extract(epoch from udloeber - now()) / 86400 as dage from links where token_hash = encode(sha256(${lnk}::bytea), 'hex')`;
+tjek("login-link virker i 3 måneder", lnkRaekke && lnkRaekke.dage > 89 && lnkRaekke.dage <= 90);
+const [sessRaekke] = await sql`select max(extract(epoch from udloeber - now()) / 86400) as dage from sessioner where bruger_id = ${lmId}`;
+tjek("man forbliver logget ind i et år", sessRaekke.dage > 364);
 tjek("ugyldigt link afvises", (await klient()("/link/log-ind", "POST", { token: "x".repeat(43) })).status === 404);
 tjek("efter login via link kan man vælge ny kode uden den gamle", ok(await viaLink("/mig/kode", "POST", { kode: "LinkKode123" })));
 tjek("...men kun én gang (bagefter kræves den gamle)", (await viaLink("/mig/kode", "POST", { kode: "AndenKode123" })).status === 403);
@@ -364,11 +368,12 @@ const efter = (await admin("/anmodninger")).data;
 tjek("anmodningen står som 'link sendt', til linket er brugt", efter.length === 1 && efter[0].link_lavet);
 const svar2 = await admin(`/anmodninger/${anm[0].id}/link`, "POST");
 tjek("et nyt link slår IKKE det første ihjel", ok(svar2) && (await klient()("/link", "POST", { token: svar.data.token })).data.gyldig === true);
-tjek("linket kan kigges på uden at blive brugt (til 'Log ind som …'-knappen)", (await klient()("/link", "POST", { token: svar.data.token })).data.navn === "Link Lis");
+tjek("linket kan kigges på uden at logge ind", (await klient()("/link", "POST", { token: svar.data.token })).data.navn === "Link Lis");
 tjek("linket fra anmodningen logger ind", ok(await klient()("/link/log-ind", "POST", { token: svar.data.token })));
 tjek("anmodningen forsvinder, når linket er brugt", (await admin("/anmodninger")).data.length === 0);
-tjek("andre ubrugte links til samme person lukkes, når ét er brugt", (await klient()("/link/log-ind", "POST", { token: svar2.data.token })).status === 404
-  && (await klient()("/link", "POST", { token: svar2.data.token })).data.gyldig === false);
+tjek("et nyere link bevares, når et ældre bruges", (await klient()("/link", "POST", { token: svar2.data.token })).data.gyldig === true);
+tjek("ældre links lukkes, når et nyere bruges", ok(await klient()("/link/log-ind", "POST", { token: svar2.data.token }))
+  && (await klient()("/link/log-ind", "POST", { token: svar.data.token })).status === 404 && (await klient()("/link", "POST", { token: svar.data.token })).data.gyldig === false);
 for (let i = 0; i < 5; i++) await klient()("/glemt", "POST", { email: `spam${i}@test.dk` });
 tjek("'glemt adgangskode' kan ikke spammes", (await klient()("/glemt", "POST", { email: "spam9@test.dk" })).status === 429);
 await sql`delete from login_forsoeg`;
