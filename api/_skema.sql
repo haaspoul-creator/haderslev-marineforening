@@ -186,3 +186,26 @@ alter table login_anmodninger add column if not exists link_lavet timestamptz;
 alter table brugere add column if not exists telefon text check (char_length(telefon) <= 20);
 alter table brugere add column if not exists foedselsdato date;
 alter table brugere add column if not exists indmeldt date;
+
+-- Referater af bestyrelsesmøder og admiralsforsamlinger (vises på Om os; bestyrelsen lægger dem op der).
+-- Oprettes én gang med de to referater, der lå på siden i forvejen.
+do $$
+begin
+  if not exists (select 1 from information_schema.tables where table_schema = current_schema() and table_name = 'referater') then
+    create table referater (
+      id            bigint generated always as identity primary key,
+      type          text not null check (type in ('bestyrelsesmoede', 'admiralsforsamling')),
+      titel         text not null check (char_length(titel) between 1 and 160),
+      dato          date not null,
+      pdf           bytea,          -- PDF uploadet af bestyrelsen
+      pdf_navn      text,
+      pdf_url       text,           -- eller et link til en fil/side på hjemmesiden
+      kun_medlemmer boolean not null default false,
+      oprettet      timestamptz not null default now()
+    );
+    insert into referater (type, titel, dato, pdf_url) values
+      ('admiralsforsamling', 'Referat af admiralsforsamlingen 22. februar 2025', '2025-02-22', '/dokumenter/referat-admiralsforsamling-2025.pdf'),
+      ('admiralsforsamling', 'Admiralsforsamlingen 2024 – se billederne i galleriet', '2024-02-24', '/galleri/#admiralsforsamling-2024');
+  end if;
+end $$;
+create index if not exists referater_dato on referater (dato desc);

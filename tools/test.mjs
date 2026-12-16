@@ -428,6 +428,30 @@ const offentligt = JSON.stringify([(await anon("/arrangementer")).data, (await o
 tjek("telefonnumre og fødselsdatoer findes ikke i andre svar", !offentligt.includes("22 33 44 55") && !offentligt.includes("1951-03-13") && !offentligt.includes("12 34 56 78"));
 tjek("når et medlem fjernes, slettes oplysningerne", ok(await admin("/medlemmer/" + oleId, "DELETE")) && (await sql`select 1 from brugere where email = 'ole@test.dk'`).length === 0);
 
+// Referater (Om os)
+const startRef = (await anon("/referater")).data;
+tjek("Om os viser de to referater, der lå på siden i forvejen", startRef.length === 2 && startRef[0].titel.includes("22. februar 2025"));
+const pdfB64 = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF").toString("base64");
+const nytRef = await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64, pdf_navn: "referat marts.pdf" });
+tjek("admin lægger et referat op, og titlen laves automatisk", ok(nytRef) && nytRef.data.titel === "Referat af bestyrelsesmøde 12. marts 2026");
+const offRef = (await anon("/referater")).data.find((r) => r.id === nytRef.data.id);
+tjek("alle kan se det nye referat øverst", offRef && (await anon("/referater")).data[0].id === nytRef.data.id && offRef.url === `/api/referater/${nytRef.data.id}/pdf`);
+const pdfSvar = await fetch(B + offRef.url);
+tjek("PDF'en kan hentes af alle", pdfSvar.status === 200 && pdfSvar.headers.get("content-type") === "application/pdf" && (await pdfSvar.text()).startsWith("%PDF"));
+const adm = await admin("/referater", "POST", { type: "admiralsforsamling", dato: "2026-02-21", pdf: pdfB64, pdf_navn: "a.pdf", kun_medlemmer: true });
+tjek("titel for admiralsforsamling", adm.data.titel === "Referat af admiralsforsamlingen 21. februar 2026");
+const skjult = (await anon("/referater")).data.find((r) => r.id === adm.data.id);
+tjek("'kun for medlemmer': anonyme ser titlen, men ikke linket", skjult && skjult.url === null && (await fetch(B + `/api/referater/${adm.data.id}/pdf`)).status === 401);
+const refM = await medlem("Ref Rasmus", "refrasmus@test.dk");
+tjek("'kun for medlemmer': medlemmer kan læse det", (await refM.k("/referater")).data.find((r) => r.id === adm.data.id).url === `/api/referater/${adm.data.id}/pdf`);
+tjek("medlemmer kan IKKE lægge referater op", (await refM.k("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 403);
+tjek("anonyme kan IKKE lægge referater op", (await anon("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 401);
+tjek("en fil, der ikke er PDF, afvises", (await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: Buffer.from("hej").toString("base64") })).status === 400);
+tjek("mødetype skal vælges", (await admin("/referater", "POST", { type: "andet", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
+tjek("dato i fremtiden afvises", (await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2999-01-01", pdf: pdfB64 })).status === 400);
+tjek("medlemmer kan IKKE slette referater", (await refM.k("/referater/" + nytRef.data.id, "DELETE")).status === 403);
+tjek("admin kan slette et referat", ok(await admin("/referater/" + nytRef.data.id, "DELETE")) && !(await anon("/referater")).data.some((r) => r.id === nytRef.data.id));
+
 // Statiske filer beskyttet
 for (const sti of ["/api/index.js", "/tools/test.mjs", "/api/_skema.sql", "/package.json"]) {
   const r = await fetch(B + sti);

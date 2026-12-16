@@ -187,6 +187,20 @@ try {
   await igen.click("#login-form button[type=submit]");
   await igen.waitForURL(B + "/");
   tjek("den nye adgangskode virker", true);
+  // Referater: bestyrelsen lægger et referat op på Om os
+  await m.goto(B + "/om-os/");
+  await m.waitForSelector("#ref-admin:not([hidden])");
+  await m.click("#ref-admin summary");
+  await m.check('input[name=type][value="bestyrelsesmoede"]');
+  await m.fill("#ref-dato", "2026-03-12");
+  await m.setInputFiles("#ref-pdf", { name: "referat.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+  await m.click("#ref-form button[type=submit]");
+  await m.waitForSelector("#ref-status.ok");
+  tjek("bestyrelsen lægger et referat op med få klik", (await m.textContent("#referater")).includes("Referat af bestyrelsesmøde 12. marts 2026"));
+  const gaest = await side();
+  await gaest.goto(B + "/om-os/");
+  await gaest.waitForSelector("#referater a.pdf-link");
+  tjek("alle kan se referatet på Om os (uden admin-boks)", (await gaest.textContent("#referater")).includes("12. marts 2026") && await gaest.locator("#ref-admin").isHidden());
 } catch (e) {
   console.error("FEJL undervejs:", e.message.split("\n")[0]);
   fejl++;
