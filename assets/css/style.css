@@ -718,3 +718,10 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .anm-ikke-aktiv { color: var(--orange-moerk, #a35a00); font-weight: 600; }
 #medlemmer select { min-width: 150px; }
 .velkommen-note { margin: 0 0 20px; font-size: 18px; }
+/* Referater på Om os */
+.referat-aar { display: contents; }
+.valg-knapper { border: 0; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 10px; }
+.valg-knapper legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.valg { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 10px 18px; min-height: 48px; border: 2px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: var(--field); }
+.valg input { width: 22px; height: 22px; margin: 0; accent-color: var(--acc); }
+.valg:has(input:checked) { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
