@@ -438,11 +438,19 @@ const offRef = (await anon("/referater")).data.find((r) => r.id === nytRef.data.
 tjek("alle kan se det nye referat øverst", offRef && (await anon("/referater")).data[0].id === nytRef.data.id && offRef.url === `/api/referater/${nytRef.data.id}/pdf`);
 const pdfSvar = await fetch(B + offRef.url);
 tjek("PDF'en kan hentes af alle", pdfSvar.status === 200 && pdfSvar.headers.get("content-type") === "application/pdf" && (await pdfSvar.text()).startsWith("%PDF"));
+tjek("PDF'en vises sikkert (sandkasse, nosniff, rent filnavn)", pdfSvar.headers.get("content-security-policy") === "sandbox" && pdfSvar.headers.get("x-content-type-options") === "nosniff"
+  && pdfSvar.headers.get("content-disposition") === 'inline; filename="referat_marts.pdf"');
+tjek("langt filnavn afvises ikke", ok(await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-01-05", pdf: pdfB64, pdf_navn: "x".repeat(300) + ".pdf" })));
+tjek("for stor PDF afvises", (await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-01-05", pdf: Buffer.concat([Buffer.from("%PDF"), Buffer.alloc(Math.round(3.21 * 1024 * 1024))]).toString("base64") })).status === 413);
 const adm = await admin("/referater", "POST", { type: "admiralsforsamling", dato: "2026-02-21", pdf: pdfB64, pdf_navn: "a.pdf", kun_medlemmer: true });
 tjek("titel for admiralsforsamling", adm.data.titel === "Referat af admiralsforsamlingen 21. februar 2026");
 const skjult = (await anon("/referater")).data.find((r) => r.id === adm.data.id);
 tjek("'kun for medlemmer': anonyme ser titlen, men ikke linket", skjult && skjult.url === null && (await fetch(B + `/api/referater/${adm.data.id}/pdf`)).status === 401);
 const refM = await medlem("Ref Rasmus", "refrasmus@test.dk");
+const refLogin = await fetch(B + "/api/log-ind", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "refrasmus@test.dk", kode: KODE }) });
+const refCookie = (refLogin.headers.get("set-cookie") || "").split(";")[0];
+const medlemsPdf = await fetch(B + `/api/referater/${adm.data.id}/pdf`, { headers: { Cookie: refCookie } });
+tjek("'kun for medlemmer'-PDF kan hentes af medlemmer og gemmes ikke i mellemlagre", medlemsPdf.status === 200 && medlemsPdf.headers.get("cache-control") === "private, no-store");
 tjek("'kun for medlemmer': medlemmer kan læse det", (await refM.k("/referater")).data.find((r) => r.id === adm.data.id).url === `/api/referater/${adm.data.id}/pdf`);
 tjek("medlemmer kan IKKE lægge referater op", (await refM.k("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 403);
 tjek("anonyme kan IKKE lægge referater op", (await anon("/referater", "POST", { type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 401);

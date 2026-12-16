@@ -55,7 +55,7 @@ async function laesBody(req) {
   if (req.body === null) throw new Fejl(400, "Ugyldig forespørgsel.");
   const dele = [];
   let str = 0;
-  for await (const d of req) { str += d.length; if (str > 4_000_000) throw new Fejl(413, "Filen er for stor (højst ca. 3 MB)."); dele.push(d); }
+  for await (const d of req) { str += d.length; if (str > 4_500_000) throw new Fejl(413, "Filen er for stor (højst ca. 3 MB)."); dele.push(d); }
   if (!dele.length) return {};
   let b;
   try { b = JSON.parse(Buffer.concat(dele).toString("utf8")); } catch { throw new Fejl(400, "Ugyldig forespørgsel."); }
@@ -529,7 +529,7 @@ rute("POST", "/referater", async ({ bruger, body }) => {
   // Titlen laves automatisk, fx "Referat af bestyrelsesmøde 12. marts 2026"
   const titel = body.titel ? tekst(body.titel, 160, "titel") : `Referat af ${REFERAT_TYPER[body.type]} ${datoTekst(d)}`;
   const [r] = await sql`insert into referater (type, titel, dato, pdf, pdf_navn, kun_medlemmer)
-    values (${body.type}, ${titel}, ${d}, ${pdf}, ${tekst(body.pdf_navn || "referat.pdf", 120, "filnavn")}, ${ja(body.kun_medlemmer)}) returning id, titel`;
+    values (${body.type}, ${titel}, ${d}, ${pdf}, ${String(body.pdf_navn || "referat.pdf").slice(-120)}, ${ja(body.kun_medlemmer)}) returning id, titel`;
   return r;
 });
 rute("DELETE", "/referater/:id", async ({ bruger, p }) => { kraevAdmin(bruger); await sql`delete from referater where id = ${p.id}`; return { ok: true }; });

@@ -57,7 +57,7 @@ $("#ref-form").addEventListener("submit", async (e) => {
     const r = await api("/referater", { metode: "POST", data: {
       type: f.type.value, dato: f.dato.value, pdf: await tilBase64(fil), pdf_navn: fil.name, kun_medlemmer: f.kun_medlemmer.checked } });
     visStatus(status, `✓ "${r.titel}" er lagt op.`, "ok");
-    f.reset(); f.dato.value = idagISO();
+    f.reset();
     $("#ref-admin").open = false;
     hentReferater();
   } catch (err) { visStatus(status, fejlTekst(err), "fejl"); }
@@ -69,8 +69,7 @@ $("#ref-form").addEventListener("submit", async (e) => {
   admin = erAdmin(await hentBruger());
   if (admin) {
     $("#ref-admin").hidden = false;
-    $("#ref-form").dato.value = idagISO();
-    $("#ref-form").dato.max = idagISO();
+    $("#ref-form").dato.max = idagISO(); // datoen vælges bevidst, så titlen bliver rigtig
   }
   hentReferater();
 })();
