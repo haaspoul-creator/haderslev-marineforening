@@ -498,16 +498,26 @@ rute("DELETE", "/nyheder/:id", async ({ bruger, p }) => { kraevAdmin(bruger); aw
 
 // Referater af bestyrelsesmøder og admiralsforsamlinger (vises på Om os)
 const REFERAT_TYPER = { bestyrelsesmoede: "bestyrelsesmøde", admiralsforsamling: "admiralsforsamlingen" };
+const SLAGS = { referat: "Referat af", indkaldelse: "Indkaldelse til" };
+// Et referat er fra et møde, der har været. En indkaldelse må gerne være til et kommende møde (højst 2 år frem).
+const moedeDato = (v, kommende) => {
+  if (!v) throw new Fejl(400, "Vælg datoen for mødet.");
+  if (!kommende) return valgfriDato(v, "dato for mødet");
+  const d = dato(v, "dato for mødet");
+  const maks = new Date(); maks.setFullYear(maks.getFullYear() + 2);
+  if (d > maks.toISOString().slice(0, 10)) throw new Fejl(400, "Datoen ligger for langt ude i fremtiden.");
+  return d;
+};
 const datoTekst = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 rute("GET", "/referater", async ({ bruger }) => sql`
-  select id, type, titel, dato::text, kun_medlemmer, (pdf is not null or pdf_url like '%.pdf') er_pdf, octet_length(pdf) stoerrelse,
+  select id, type, slags, titel, dato::text, kun_medlemmer, (pdf is not null or pdf_url like '%.pdf') er_pdf, octet_length(pdf) stoerrelse,
     case when kun_medlemmer and ${!bruger} then null
          when pdf is not null then '/api/referater/' || id || '/pdf' else pdf_url end url
   from referater order by dato desc, id desc`);
 rute("GET", "/referater/:id/pdf", async ({ bruger, p, res }) => {
   const [r] = await sql`select pdf, pdf_navn, kun_medlemmer from referater where id = ${p.id} and pdf is not null`;
   if (!r) throw new Fejl(404, "Filen findes ikke.");
-  if (r.kun_medlemmer && !bruger) throw new Fejl(401, "Log ind for at læse dette referat.");
+  if (r.kun_medlemmer && !bruger) throw new Fejl(401, "Log ind for at læse dette dokument.");
   res.statusCode = 200;
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="${(r.pdf_navn || "referat.pdf").replace(/[^\w.-]/g, "_")}"`);
@@ -520,16 +530,17 @@ rute("GET", "/referater/:id/pdf", async ({ bruger, p, res }) => {
 rute("POST", "/referater", async ({ bruger, body }) => {
   kraevAdmin(bruger);
   if (!REFERAT_TYPER[body.type]) throw new Fejl(400, "Vælg, om det er et bestyrelsesmøde eller en admiralsforsamling.");
-  const d = valgfriDato(body.dato, "dato for mødet");
-  if (!d) throw new Fejl(400, "Vælg datoen for mødet.");
-  if (!body.pdf) throw new Fejl(400, "Vælg PDF-filen med referatet.");
+  const slags = body.slags || "referat";
+  if (!SLAGS[slags]) throw new Fejl(400, "Vælg, om det er et referat eller en indkaldelse.");
+  const d = moedeDato(body.dato, slags === "indkaldelse");
+  if (!body.pdf) throw new Fejl(400, `Vælg PDF-filen med ${slags === "indkaldelse" ? "indkaldelsen" : "referatet"}.`);
   const pdf = Buffer.from(String(body.pdf), "base64");
-  if (pdf.subarray(0, 4).toString() !== "%PDF") throw new Fejl(400, "Filen skal være en PDF. Har du referatet i Word, så gem det som PDF først.");
+  if (pdf.subarray(0, 4).toString() !== "%PDF") throw new Fejl(400, "Filen skal være en PDF. Har du dokumentet i Word, så gem det som PDF først.");
   if (pdf.length > 3.2 * 1024 * 1024) throw new Fejl(413, "PDF'en er for stor. Den må højst fylde 3 MB.");
-  // Titlen laves automatisk, fx "Referat af bestyrelsesmøde 12. marts 2026"
-  const titel = body.titel ? tekst(body.titel, 160, "titel") : `Referat af ${REFERAT_TYPER[body.type]} ${datoTekst(d)}`;
-  const [r] = await sql`insert into referater (type, titel, dato, pdf, pdf_navn, kun_medlemmer)
-    values (${body.type}, ${titel}, ${d}, ${pdf}, ${String(body.pdf_navn || "referat.pdf").slice(-120)}, ${ja(body.kun_medlemmer)}) returning id, titel`;
+  // Titlen laves automatisk, fx "Referat af bestyrelsesmøde 12. marts 2026" eller "Indkaldelse til admiralsforsamlingen 20. februar 2027"
+  const titel = body.titel ? tekst(body.titel, 160, "titel") : `${SLAGS[slags]} ${REFERAT_TYPER[body.type]} ${datoTekst(d)}`;
+  const [r] = await sql`insert into referater (type, slags, titel, dato, pdf, pdf_navn, kun_medlemmer)
+    values (${body.type}, ${slags}, ${titel}, ${d}, ${pdf}, ${String(body.pdf_navn || "referat.pdf").slice(-120)}, ${ja(body.kun_medlemmer)}) returning id, titel`;
   return r;
 });
 rute("DELETE", "/referater/:id", async ({ bruger, p }) => { kraevAdmin(bruger); await sql`delete from referater where id = ${p.id}`; return { ok: true }; });

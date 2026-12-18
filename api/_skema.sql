@@ -209,3 +209,5 @@ begin
   end if;
 end $$;
 create index if not exists referater_dato on referater (dato desc);
+-- Referat eller indkaldelse til mødet
+alter table referater add column if not exists slags text not null default 'referat' check (slags in ('referat', 'indkaldelse'));
