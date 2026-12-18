@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Om os – Haderslev Marineforening</title>
-<meta name="description" content="Om Haderslev Marineforening: en social forening for mænd og kvinder i Det Maritime Hus. Bliv medlem for 550 kr. om året. Bestyrelse, kontakt og referater af bestyrelsesmøder og admiralsforsamlinger.">
+<meta name="description" content="Om Haderslev Marineforening: en social forening for mænd og kvinder i Det Maritime Hus. Bliv medlem for 550 kr. om året. Bestyrelse, kontakt og indkaldelser og referater til bestyrelsesmøder og admiralsforsamlinger.">
 <link rel="canonical" href="https://haderslevmarineforening.dk/om-os/">
 <meta name="theme-color" content="#6b4fa8">
 <link rel="icon" href="/assets/img/logo-64.png" type="image/png">
@@ -96,29 +96,34 @@
   </section>
 
   <section class="afsnit" aria-labelledby="t-referater">
-    <h2 id="t-referater">Referater af bestyrelsesmøder og admiralsforsamlinger</h2>
+    <h2 id="t-referater">Indkaldelser og referater – bestyrelsesmøder og admiralsforsamlinger</h2>
     <div id="ref-status" class="note status" hidden></div>
 
     <details class="kort admin-boks" id="ref-admin" hidden>
-      <summary>Læg et nyt referat op</summary>
+      <summary>Læg en indkaldelse eller et referat op</summary>
       <form id="ref-form" novalidate>
+        <fieldset class="valg-knapper">
+          <legend>Hvad er det?</legend>
+          <label class="valg"><input type="radio" name="slags" value="indkaldelse"> Indkaldelse</label>
+          <label class="valg"><input type="radio" name="slags" value="referat" checked> Referat</label>
+        </fieldset>
         <fieldset class="valg-knapper">
           <legend>Hvilket møde?</legend>
           <label class="valg"><input type="radio" name="type" value="bestyrelsesmoede" checked> Bestyrelsesmøde</label>
           <label class="valg"><input type="radio" name="type" value="admiralsforsamling"> Admiralsforsamling</label>
         </fieldset>
         <div class="felter-form">
-          <div><label for="ref-dato">Hvornår var mødet?</label><input id="ref-dato" name="dato" type="date" required></div>
-          <div><label for="ref-pdf">Referatet (PDF)</label><input id="ref-pdf" name="pdf" type="file" accept="application/pdf,.pdf" required></div>
+          <div><label for="ref-dato" id="ref-dato-label">Hvornår var mødet?</label><input id="ref-dato" name="dato" type="date" required></div>
+          <div><label for="ref-pdf">Filen (PDF)</label><input id="ref-pdf" name="pdf" type="file" accept="application/pdf,.pdf" required></div>
         </div>
         <label class="flueben" style="margin-top:12px"><input type="checkbox" name="kun_medlemmer" id="ref-kun"> Kun for medlemmer (kræver login)</label>
-        <p class="hjaelp">Har du referatet i Word? Vælg <b>Filer → Gem som → PDF</b>, og vælg så den fil her. Titlen laves automatisk, fx "Referat af bestyrelsesmøde 12. marts 2026".</p>
-        <div class="form-handling"><button class="btn" type="submit">Læg referatet op</button></div>
+        <p class="hjaelp">Har du dokumentet i Word? Vælg <b>Filer → Gem som → PDF</b>, og vælg så den fil her. Titlen laves automatisk, fx "Indkaldelse til admiralsforsamlingen 20. februar 2027" eller "Referat af bestyrelsesmøde 12. marts 2026".</p>
+        <div class="form-handling"><button class="btn" type="submit">Læg det op</button></div>
       </form>
     </details>
 
     <div class="gitter">
-      <div class="referat-aar" id="referater"><p class="muted">Henter referater …</p><noscript><p>Slå JavaScript til i din browser for at se referaterne.</p></noscript></div>
+      <div class="referat-aar" id="referater"><p class="muted">Henter indkaldelser og referater …</p><noscript><p>Slå JavaScript til i din browser for at se indkaldelser og referater.</p></noscript></div>
       <div class="kort">
         <h3>Historie</h3>
         <ul class="ren">

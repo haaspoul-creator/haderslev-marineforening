@@ -725,3 +725,4 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .valg { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 10px 18px; min-height: 48px; border: 2px solid var(--line); border-radius: 12px; font-weight: 700; cursor: pointer; background: var(--field); }
 .valg input { width: 22px; height: 22px; margin: 0; accent-color: var(--acc); }
 .valg:has(input:checked) { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
+.maerke.kommende { background: var(--orange); color: var(--moerk); }

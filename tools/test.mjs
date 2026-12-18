@@ -458,6 +458,18 @@ tjek("en fil, der ikke er PDF, afvises", (await admin("/referater", "POST", { ty
 tjek("mødetype skal vælges", (await admin("/referater", "POST", { type: "andet", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
 tjek("dato i fremtiden afvises", (await admin("/referater", "POST", { type: "bestyrelsesmoede", dato: "2999-01-01", pdf: pdfB64 })).status === 400);
 tjek("medlemmer kan IKKE slette referater", (await refM.k("/referater/" + nytRef.data.id, "DELETE")).status === 403);
+const naesteAarRef = new Date().getFullYear() + 1;
+const ind = await admin("/referater", "POST", { slags: "indkaldelse", type: "admiralsforsamling", dato: `${naesteAarRef}-02-20`, pdf: pdfB64, pdf_navn: "indkaldelse.pdf" });
+tjek("en indkaldelse til et kommende møde kan lægges op med rigtig titel", ok(ind) && ind.data.titel === `Indkaldelse til admiralsforsamlingen 20. februar ${naesteAarRef}`);
+const indListe = (await anon("/referater")).data;
+tjek("indkaldelsen står øverst og er markeret som indkaldelse", indListe[0].id === ind.data.id && indListe[0].slags === "indkaldelse");
+tjek("et referat er som standard et referat", indListe.find((r) => r.id === nytRef.data.id).slags === "referat");
+tjek("et referat kan IKKE have en dato i fremtiden", (await admin("/referater", "POST", { slags: "referat", type: "bestyrelsesmoede", dato: `${naesteAarRef}-02-20`, pdf: pdfB64 })).status === 400);
+tjek("en indkaldelse mere end 2 år frem afvises", (await admin("/referater", "POST", { slags: "indkaldelse", type: "bestyrelsesmoede", dato: `${naesteAarRef + 3}-01-01`, pdf: pdfB64 })).status === 400);
+tjek("mærkelige værdier for slags/møde afvises pænt", (await admin("/referater", "POST", { slags: "constructor", type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400
+  && (await admin("/referater", "POST", { slags: ["referat"], type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400
+  && (await admin("/referater", "POST", { type: "toString", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
+tjek("ukendt slags afvises", (await admin("/referater", "POST", { slags: "brev", type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
 tjek("admin kan slette et referat", ok(await admin("/referater/" + nytRef.data.id, "DELETE")) && !(await anon("/referater")).data.some((r) => r.id === nytRef.data.id));
 
 // Statiske filer beskyttet

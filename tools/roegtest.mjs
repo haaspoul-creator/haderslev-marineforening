@@ -197,6 +197,17 @@ try {
   await m.click("#ref-form button[type=submit]");
   await m.waitForSelector("#ref-status.ok");
   tjek("bestyrelsen lægger et referat op med få klik", (await m.textContent("#referater")).includes("Referat af bestyrelsesmøde 12. marts 2026"));
+  // Indkaldelse til et kommende møde
+  const naeste = new Date().getFullYear() + 1;
+  await m.click("#ref-admin summary");
+  await m.check('input[name=slags][value="indkaldelse"]');
+  await m.check('input[name=type][value="admiralsforsamling"]');
+  tjek("ved indkaldelse spørges 'Hvornår er mødet?', og fremtidige datoer kan vælges", (await m.textContent("#ref-dato-label")) === "Hvornår er mødet?" && (await m.getAttribute("#ref-dato", "max")) === null);
+  await m.fill("#ref-dato", `${naeste}-02-20`);
+  await m.setInputFiles("#ref-pdf", { name: "indkaldelse.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+  await m.click("#ref-form button[type=submit]");
+  await m.waitForSelector("#referater .maerke.kommende");
+  tjek("en indkaldelse lægges op og står øverst med mærket 'Kommende møde'", (await m.textContent("#referater .kort")).includes(`Indkaldelse til admiralsforsamlingen 20. februar ${naeste}`));
   const gaest = await side();
   await gaest.goto(B + "/om-os/");
   await gaest.waitForSelector("#referater a.pdf-link");
