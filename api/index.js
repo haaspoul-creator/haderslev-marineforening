@@ -505,7 +505,7 @@ const moedeDato = (v, kommende) => {
   if (!kommende) return valgfriDato(v, "dato for mødet");
   const d = dato(v, "dato for mødet");
   const maks = new Date(); maks.setFullYear(maks.getFullYear() + 2);
-  if (d > maks.toISOString().slice(0, 10)) throw new Fejl(400, "Datoen ligger for langt ude i fremtiden.");
+  if (d > maks.toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" })) throw new Fejl(400, "Datoen ligger for langt ude i fremtiden.");
   return d;
 };
 const datoTekst = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -529,9 +529,9 @@ rute("GET", "/referater/:id/pdf", async ({ bruger, p, res }) => {
 });
 rute("POST", "/referater", async ({ bruger, body }) => {
   kraevAdmin(bruger);
-  if (!REFERAT_TYPER[body.type]) throw new Fejl(400, "Vælg, om det er et bestyrelsesmøde eller en admiralsforsamling.");
+  if (typeof body.type !== "string" || !Object.hasOwn(REFERAT_TYPER, body.type)) throw new Fejl(400, "Vælg, om det er et bestyrelsesmøde eller en admiralsforsamling.");
   const slags = body.slags || "referat";
-  if (!SLAGS[slags]) throw new Fejl(400, "Vælg, om det er et referat eller en indkaldelse.");
+  if (typeof slags !== "string" || !Object.hasOwn(SLAGS, slags)) throw new Fejl(400, "Vælg, om det er et referat eller en indkaldelse.");
   const d = moedeDato(body.dato, slags === "indkaldelse");
   if (!body.pdf) throw new Fejl(400, `Vælg PDF-filen med ${slags === "indkaldelse" ? "indkaldelsen" : "referatet"}.`);
   const pdf = Buffer.from(String(body.pdf), "base64");
@@ -540,7 +540,7 @@ rute("POST", "/referater", async ({ bruger, body }) => {
   // Titlen laves automatisk, fx "Referat af bestyrelsesmøde 12. marts 2026" eller "Indkaldelse til admiralsforsamlingen 20. februar 2027"
   const titel = body.titel ? tekst(body.titel, 160, "titel") : `${SLAGS[slags]} ${REFERAT_TYPER[body.type]} ${datoTekst(d)}`;
   const [r] = await sql`insert into referater (type, slags, titel, dato, pdf, pdf_navn, kun_medlemmer)
-    values (${body.type}, ${slags}, ${titel}, ${d}, ${pdf}, ${String(body.pdf_navn || "referat.pdf").slice(-120)}, ${ja(body.kun_medlemmer)}) returning id, titel`;
+    values (${body.type}, ${slags}, ${titel}, ${d}, ${pdf}, ${String(body.pdf_navn || "dokument.pdf").slice(-120)}, ${ja(body.kun_medlemmer)}) returning id, titel`;
   return r;
 });
 rute("DELETE", "/referater/:id", async ({ bruger, p }) => { kraevAdmin(bruger); await sql`delete from referater where id = ${p.id}`; return { ok: true }; });

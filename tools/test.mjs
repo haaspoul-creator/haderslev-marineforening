@@ -466,6 +466,9 @@ tjek("indkaldelsen står øverst og er markeret som indkaldelse", indListe[0].id
 tjek("et referat er som standard et referat", indListe.find((r) => r.id === nytRef.data.id).slags === "referat");
 tjek("et referat kan IKKE have en dato i fremtiden", (await admin("/referater", "POST", { slags: "referat", type: "bestyrelsesmoede", dato: `${naesteAarRef}-02-20`, pdf: pdfB64 })).status === 400);
 tjek("en indkaldelse mere end 2 år frem afvises", (await admin("/referater", "POST", { slags: "indkaldelse", type: "bestyrelsesmoede", dato: `${naesteAarRef + 3}-01-01`, pdf: pdfB64 })).status === 400);
+tjek("mærkelige værdier for slags/møde afvises pænt", (await admin("/referater", "POST", { slags: "constructor", type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400
+  && (await admin("/referater", "POST", { slags: ["referat"], type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400
+  && (await admin("/referater", "POST", { type: "toString", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
 tjek("ukendt slags afvises", (await admin("/referater", "POST", { slags: "brev", type: "bestyrelsesmoede", dato: "2026-03-12", pdf: pdfB64 })).status === 400);
 tjek("admin kan slette et referat", ok(await admin("/referater/" + nytRef.data.id, "DELETE")) && !(await anon("/referater")).data.some((r) => r.id === nytRef.data.id));
 

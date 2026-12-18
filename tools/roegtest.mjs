@@ -202,7 +202,7 @@ try {
   await m.click("#ref-admin summary");
   await m.check('input[name=slags][value="indkaldelse"]');
   await m.check('input[name=type][value="admiralsforsamling"]');
-  tjek("ved indkaldelse spørges 'Hvornår er mødet?'", (await m.textContent("#ref-dato-label")) === "Hvornår er mødet?");
+  tjek("ved indkaldelse spørges 'Hvornår er mødet?', og fremtidige datoer kan vælges", (await m.textContent("#ref-dato-label")) === "Hvornår er mødet?" && (await m.getAttribute("#ref-dato", "max")) === null);
   await m.fill("#ref-dato", `${naeste}-02-20`);
   await m.setInputFiles("#ref-pdf", { name: "indkaldelse.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
   await m.click("#ref-form button[type=submit]");
