@@ -170,13 +170,20 @@ function tilpasSider(ark) {
     const boks = side.querySelector(".print-maaneder");
     const antal = side.querySelectorAll(".vagtliste.kompakt tr").length;
     const saet = (spalter, pt) => { if (boks) boks.className = "print-maaneder" + (spalter === 2 ? " to-spalter" : spalter === 3 ? " tre-spalter" : ""); side.style.fontSize = pt + "pt"; side.style.setProperty("--luft", "0px"); };
-    let bedst = null;
-    for (const spalter of antal > 10 ? [2, 3] : [1, 2]) {
-      for (let pt = 22; pt >= 6; pt -= 0.25) {
-        saet(spalter, pt);
-        // Færre spalter er pænere (navne deles ikke), så flere spalter vælges kun, hvis skriften bliver over 2 pt større
-        if (side.scrollHeight <= maks) { if (!bedst || pt > bedst.pt + 2) bedst = { spalter, pt }; break; }
-      }
+    const find = (spalter) => {
+      for (let pt = 22; pt >= 6; pt -= 0.25) { saet(spalter, pt); if (side.scrollHeight <= maks) return { spalter, pt }; }
+      return null;
+    };
+    let bedst;
+    if (antal > 10) {
+      // Et halvår: altid 2 spalter. 3 spalter kun som nødløsning, hvis skriften ellers bliver under 8 pt.
+      bedst = find(2);
+      if (!bedst || bedst.pt < 8) { const tre = find(3); if (tre && (!bedst || tre.pt > bedst.pt)) bedst = tre; }
+    } else {
+      // Få vagter (fx én måned): 1 spalte, medmindre 2 spalter giver en klart større skrift.
+      bedst = find(1);
+      const to = find(2);
+      if (to && (!bedst || to.pt > bedst.pt + 2)) bedst = to;
     }
     valg.push({ side, saet, bedst: bedst || { spalter: 3, pt: 6 } });
   }
