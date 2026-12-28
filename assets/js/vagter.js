@@ -87,48 +87,112 @@ async function skift(v, cb) {
 }
 
 // ---------- Udskriv vagtliste ----------
+// Et halvår pr. A4-side: januar–juni og juli–december. Man kan også udskrive ét halvår eller én måned.
 const maanedNoegle = (iso) => iso.slice(0, 7);
+const halvaarNoegle = (iso) => `H${iso.slice(0, 4)}-${Number(iso.slice(5, 7)) <= 6 ? 1 : 2}`;
+const halvaarNavn = (n) => `${n.endsWith("1") ? "1. halvår" : "2. halvår"} ${n.slice(1, 5)}`;
+const halvaarMaaneder = (n) => (n.endsWith("1") ? "januar–juni" : "juli–december");
 function opdaterPerioder() {
   const valg = $("#u-periode");
   const nu = valg.value;
+  const halvaar = [...new Set(senesteVagter.map((v) => halvaarNoegle(v.dato)))];
   const maaneder = [...new Set(senesteVagter.map((v) => maanedNoegle(v.dato)))];
   valg.textContent = "";
-  valg.append(h("option", { value: "" }, "Alle kommende vagter"),
-    ...maaneder.map((m) => h("option", { value: m }, new Date(m + "-15T12:00").toLocaleDateString("da-DK", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase()))));
+  valg.append(h("option", { value: "" }, "Alle kommende vagter (et halvår pr. side)"),
+    h("optgroup", { label: "Halvår" }, halvaar.map((n) => h("option", { value: n }, `${halvaarNavn(n)} (${halvaarMaaneder(n)})`))),
+    h("optgroup", { label: "Måned" }, maaneder.map((m) => h("option", { value: m }, new Date(m + "-15T12:00").toLocaleDateString("da-DK", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase())))));
   if ([...valg.options].some((o) => o.value === nu)) valg.value = nu;
   $("#udskriv-boks").hidden = !senesteVagter.length;
 }
 
+// Hver side skal passe på én A4. Det, der er fælles for alle vagter (fx tid og sted), står én gang øverst;
+// hver vagt får én kort linje; måneder sættes i spalter; og skriften gøres så stor, som der er plads til.
+const A4_BREDDE = 703;  // 186 mm (A4 minus margener) i CSS-pixels
+const A4_HOEJDE = 1017; // 269 mm
+const kortDag = (iso) => { const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").replace(/^./, (c) => c.toUpperCase()); };
+// Det mest almindelige (fx tid og sted for lørdagsvagterne) står øverst; kun det, der afviger, står ved datoen.
+const faelles = (vagter, felt) => {
+  const antal = new Map();
+  for (const x of vagter) antal.set(x[felt] || "", (antal.get(x[felt] || "") || 0) + 1);
+  const [vaerdi, n] = [...antal].sort((a, b) => b[1] - a[1])[0] || [null, 0];
+  return n * 2 > vagter.length ? vaerdi : null; // mindst halvdelen
+};
+
 function bygUdskrift() {
   const periode = $("#u-periode").value;
-  const vagter = senesteVagter.filter((v) => !periode || maanedNoegle(v.dato) === periode);
-  const titel = periode ? $("#u-periode").selectedOptions[0].textContent : "Alle kommende vagter";
+  const vagter = senesteVagter.filter((v) => !periode || (periode.startsWith("H") ? halvaarNoegle(v.dato) === periode : maanedNoegle(v.dato) === periode));
   const ark = $("#print-vagtliste");
   ark.textContent = "";
-  ark.append(h("header", { class: "print-hoved" },
-    h("img", { src: "/assets/img/logo-192.png", alt: "", width: "64", height: "64" }),
-    h("div", {}, h("p", { class: "eyebrow" }, "Haderslev Marineforening"), h("h1", {}, "Vagtliste"), h("p", {}, titel)),
-    h("p", { class: "udskrevet" }, "Udskrevet " + new Date().toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" }))));
-  const tabel = h("table", { class: "vagtliste" },
-    h("thead", {}, h("tr", {}, ["Dato", "Tid", "Vagt", "Sted", "Tilmeldte"].map((k) => h("th", { scope: "col" }, k)))));
-  for (const gruppe of grupperEfterMaaned(vagter)) {
-    const tb = h("tbody", {}, h("tr", { class: "maaned" }, h("th", { colspan: "5", scope: "colgroup" }, gruppe.maaned)));
-    for (const v of gruppe.raekker) {
-      // Tilmeldte med navn, og en tom streg for hver ledig plads, så man kan skrive sig på i hånden.
-      const navne = v.tilmeldte.map((t) => h("li", {}, t.navn || "Medlem"));
-      const ledige = Math.max(0, v.pladser - v.tilmeldte.length);
-      for (let i = 0; i < ledige; i++) navne.push(h("li", { class: "ledig" }, h("span", { class: "skjult-tekst" }, "Ledig plads")));
-      tb.append(h("tr", {},
-        h("td", { class: "dato" }, fmtDag(v.dato)),
-        h("td", {}, v.tid ? fmtTid(v.tid) : "–"),
-        h("td", {}, h("b", {}, v.titel)),
-        h("td", {}, v.sted || "–"),
-        h("td", {}, h("span", { class: "pladser" }, `${v.tilmeldte.length} / ${v.pladser}`), h("ol", {}, navne))));
+  const fTitel = faelles(vagter, "titel"), fTid = faelles(vagter, "tid"), fSted = faelles(vagter, "sted");
+  const afviger = (v) => (fTitel !== null && v.titel !== fTitel) || (fTid !== null && (v.tid || "") !== fTid) || (fSted !== null && (v.sted || "") !== fSted);
+  const fakta = [fTitel, fTid ? "kl. " + fmtTid(fTid) : null, fSted].filter(Boolean).join(" · ") + (vagter.some(afviger) ? " (andet står ved datoen)" : "");
+  const udskrevet = "Udskrevet " + new Date().toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" });
+  const hoved = (overskrift) => h("header", { class: "print-hoved" },
+    h("img", { src: "/assets/img/logo-192.png", alt: "" }),
+    h("div", {}, h("p", { class: "eyebrow" }, "Haderslev Marineforening"), h("h1", {}, "Vagtliste " + overskrift),
+      fakta ? h("p", { class: "fakta" }, fakta) : null, h("p", { class: "fakta lille-dato" }, udskrevet)));
+  if (!vagter.length) { ark.append(h("section", { class: "print-side" }, hoved($("#u-periode").selectedOptions[0]?.textContent || ""), h("p", {}, "Ingen vagter i perioden."))); return; }
+  // Én side pr. halvår (en enkelt måned bliver én side)
+  const sider = new Map();
+  for (const v of vagter) { const n = halvaarNoegle(v.dato); if (!sider.has(n)) sider.set(n, []); sider.get(n).push(v); }
+  for (const [n, sideVagter] of sider) {
+    const overskrift = periode && !periode.startsWith("H") ? $("#u-periode").selectedOptions[0].textContent : `${halvaarNavn(n)} (${halvaarMaaneder(n)})`;
+    const spalter = h("div", { class: "print-maaneder" });
+    for (const gruppe of grupperEfterMaaned(sideVagter)) {
+      const tb = h("tbody");
+      for (const v of gruppe.raekker) {
+        // Navne på dem, der har taget vagten, og en tom streg for hver ledig plads, så man kan skrive sig på i hånden.
+        const navne = v.tilmeldte.map((t) => h("span", { class: "navn" }, t.navn || "Medlem"));
+        for (let i = v.tilmeldte.length; i < v.pladser; i++) navne.push(h("span", { class: "ledig" }, h("span", { class: "skjult-tekst" }, "Ledig plads")));
+        const ekstra = [(v.tid || "") !== fTid && v.tid ? fmtTid(v.tid) : null, v.titel !== fTitel ? v.titel : null, (v.sted || "") !== fSted && v.sted ? v.sted : null].filter(Boolean).join(" · ");
+        tb.append(h("tr", {},
+          h("td", { class: "dato" }, kortDag(v.dato), ekstra ? h("div", { class: "ekstra" }, ekstra) : null),
+          h("td", { class: "navne" }, navne)));
+      }
+      spalter.append(h("section", { class: "print-maaned" }, h("h2", {}, gruppe.maaned), h("table", { class: "vagtliste kompakt" }, tb)));
     }
-    tabel.append(tb);
+    ark.append(h("section", { class: "print-side" }, hoved(overskrift), spalter,
+      h("p", { class: "print-fod" }, "Skriv dig på en ledig streg, eller sæt flueben på haderslevmarineforening.dk/vagter. Spørgsmål: kontakt bestyrelsen.")));
   }
-  ark.append(vagter.length ? tabel : h("p", {}, "Ingen vagter i perioden."),
-    h("p", { class: "print-fod" }, "Skriv dig på en ledig streg, eller sæt flueben på haderslevmarineforening.dk/vagter. Spørgsmål: kontakt bestyrelsen."));
+  tilpasSider(ark);
+}
+
+// For hver side: find den største skrift, der får siden på én A4 (prøv 1, 2 og 3 spalter).
+// Alle sider får samme skriftstørrelse (den mindste), så de ser ens ud. Til sidst fordeles den
+// plads, der er tilbage, som ekstra højde på linjerne, så hvert halvår fylder hele A4-siden.
+function tilpasSider(ark) {
+  ark.classList.add("maaler");
+  ark.style.width = A4_BREDDE + "px";
+  const maks = A4_HOEJDE * 0.93; // lidt luft, fordi printeren regner en anelse anderledes end skærmen
+  const valg = [];
+  for (const side of ark.querySelectorAll(".print-side")) {
+    const boks = side.querySelector(".print-maaneder");
+    const antal = side.querySelectorAll(".vagtliste.kompakt tr").length;
+    const saet = (spalter, pt) => { if (boks) boks.className = "print-maaneder" + (spalter === 2 ? " to-spalter" : spalter === 3 ? " tre-spalter" : ""); side.style.fontSize = pt + "pt"; side.style.setProperty("--luft", "0px"); };
+    let bedst = null;
+    for (const spalter of antal > 10 ? [2, 3] : [1, 2]) {
+      for (let pt = 22; pt >= 6; pt -= 0.25) {
+        saet(spalter, pt);
+        if (side.scrollHeight <= maks) { if (!bedst || pt > bedst.pt) bedst = { spalter, pt }; break; }
+      }
+    }
+    valg.push({ side, saet, bedst: bedst || { spalter: 3, pt: 6 } });
+  }
+  const pt = Math.min(...valg.map((v) => v.bedst.pt));
+  for (const v of valg) {
+    v.saet(v.bedst.spalter, pt);
+    // Mest mulig ekstra luft pr. linje (højst 30 px), uden at siden bliver for høj
+    let lav = 0, hoej = 30;
+    for (let i = 0; i < 12; i++) {
+      const midt = (lav + hoej) / 2;
+      v.side.style.setProperty("--luft", midt + "px");
+      if (v.side.scrollHeight <= maks) lav = midt; else hoej = midt;
+    }
+    v.side.style.setProperty("--luft", Math.floor(lav * 10) / 10 + "px");
+  }
+  ark.classList.remove("maaler");
+  ark.style.width = "";
 }
 
 $("#u-print").addEventListener("click", () => {

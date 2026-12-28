@@ -658,18 +658,40 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .udskriv-linje label { margin: 0; }
 .udskriv-linje select { width: auto; min-width: 200px; }
 .udskriv-linje .btn svg { flex: none; }
-.print-ark { display: none; }
+.print-ark { display: none; font: 12pt/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; background: #fff; }
+/* Måling før udskrift: vises usynligt uden for skærmen i A4-bredde */
+.print-ark.maaler { display: block !important; position: absolute; left: -99999px; top: 0; visibility: hidden; }
+.print-ark .print-hoved { display: flex; align-items: center; gap: 1.1em; border-bottom: 3px solid #000; padding-bottom: .6em; margin-bottom: .8em; }
+.print-ark .print-hoved img { width: 4.6em; height: 4.6em; }
+.print-ark .print-hoved h1 { font: 700 1.5em Georgia, serif; margin: 0; border: 0; padding: 0; color: #000; }
+.print-ark .print-hoved h1::after { display: none; }
+.print-ark .print-hoved p { margin: 0; color: #000; }
+.print-ark .print-hoved .eyebrow { color: #333 !important; font-size: .75em; }
+.print-ark .print-hoved .fakta { font-size: .8em; color: #333; }
+.print-ark .print-hoved .lille-dato { font-size: .65em; margin-top: .2em; }
+.print-ark .print-hoved .udskrevet { margin-left: auto; font-size: .75em; color: #333; align-self: flex-end; white-space: nowrap; }
+/* Vagtliste på én side: en kort linje pr. vagt, måneder i spalter. Alle mål er i em,
+   så hele siden kan gøres mindre ved at ændre skriftstørrelsen (se tilpasTilEnSide i vagter.js). */
+.print-side + .print-side { break-before: page; page-break-before: always; }
+.print-ark.maaler .print-side + .print-side { margin-top: 0; }
+.print-maaneder.to-spalter { column-count: 2; column-gap: 7mm; }
+.print-maaneder.tre-spalter { column-count: 3; column-gap: 5mm; }
+.print-maaned { break-inside: avoid; page-break-inside: avoid; margin: 0 0 .6em; }
+.print-maaned h2 { font: 700 1em Georgia, serif; margin: 0 0 .2em; padding: 0; color: #000; text-transform: capitalize; border: 0; }
+.print-maaned h2::after { display: none; }
+table.vagtliste.kompakt { width: 100%; border-collapse: collapse; }
+.vagtliste.kompakt td { border: 1px solid #777; padding: calc(.2em + var(--luft, 0px) / 2) .45em; vertical-align: top; font-size: .875em; line-height: 1.3; color: #000; }
+.vagtliste.kompakt td.dato { width: 38%; font-weight: 600; }
+.vagtliste.kompakt .ekstra { font-weight: 400; font-size: .8em; color: #333; }
+.vagtliste.kompakt .navn { display: block; }
+.vagtliste.kompakt .ledig { display: block; height: 1.25em; border-bottom: 1px solid #000; }
+.print-ark .print-fod { margin-top: .6em; font-size: .75em; color: #333; }
 @media print {
   @page { size: A4; margin: 14mm 12mm; }
   body.udskriv-vagtliste { background: #fff !important; color: #000 !important; }
   body.udskriv-vagtliste > *:not(main), body.udskriv-vagtliste main > *:not(.print-ark) { display: none !important; }
   body.udskriv-vagtliste main { padding: 0 !important; max-width: none !important; }
-  body.udskriv-vagtliste .print-ark { display: block !important; font: 12pt/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; }
-  .print-hoved { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
-  .print-hoved h1 { font: 700 24pt Georgia, serif; margin: 0; border: 0; }
-  .print-hoved p { margin: 0; }
-  .print-hoved .eyebrow { color: #333 !important; font-size: 9pt; }
-  .print-hoved .udskrevet { margin-left: auto; font-size: 9pt; color: #333; align-self: flex-end; }
+  body.udskriv-vagtliste .print-ark { display: block !important; }
   table.vagtliste { width: 100%; border-collapse: collapse; }
   .vagtliste th, .vagtliste td { border: 1px solid #555; padding: 6px 8px; text-align: left; vertical-align: top; }
   .vagtliste thead th { background: #e6e6e6 !important; color: #000 !important; font-size: 9pt; text-transform: uppercase; letter-spacing: .5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
