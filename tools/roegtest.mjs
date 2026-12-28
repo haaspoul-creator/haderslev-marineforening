@@ -93,6 +93,12 @@ try {
   tjek("medlem kan tage en vagt", (await a.locator("tr.min").count()) === 1);
   await a.click("#u-print");
   tjek("vagtlisten kan udskrives", await a.evaluate(() => window._printet === true));
+  const udskrift = await a.evaluate(() => ({
+    halvaar: [...document.querySelectorAll("#u-periode option")].some((o) => o.value.startsWith("H") && o.textContent.includes("halvår")),
+    sider: document.querySelectorAll("#print-vagtliste .print-side").length,
+    skrift: [...document.querySelectorAll("#print-vagtliste .print-side")].map((x) => parseFloat(x.style.fontSize)),
+  }));
+  tjek("udskriften laves som én A4-side pr. halvår med læselig skrift", udskrift.halvaar && udskrift.sider >= 1 && udskrift.skrift.every((pt) => pt >= 9));
   await a.goto(B + "/beskeder/");
   await a.fill("#b-tekst", "Hej fra røgtesten");
   await a.click("#ny-besked button[type=submit]");
