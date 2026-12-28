@@ -124,11 +124,8 @@ function bygUdskrift() {
   const vagter = senesteVagter.filter((v) => !periode || (periode.startsWith("H") ? halvaarNoegle(v.dato) === periode : maanedNoegle(v.dato) === periode));
   const ark = $("#print-vagtliste");
   ark.textContent = "";
-  const fTitel = faelles(vagter, "titel"), fTid = faelles(vagter, "tid"), fSted = faelles(vagter, "sted");
-  const afviger = (v) => (fTitel !== null && v.titel !== fTitel) || (fTid !== null && (v.tid || "") !== fTid) || (fSted !== null && (v.sted || "") !== fSted);
-  const fakta = [fTitel, fTid ? "kl. " + fmtTid(fTid) : null, fSted].filter(Boolean).join(" · ") + (vagter.some(afviger) ? " (andet står ved datoen)" : "");
   const udskrevet = "Udskrevet " + new Date().toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" });
-  const hoved = (overskrift) => h("header", { class: "print-hoved" },
+  const hoved = (overskrift, fakta = "") => h("header", { class: "print-hoved" },
     h("img", { src: "/assets/img/logo-192.png", alt: "" }),
     h("div", {}, h("p", { class: "eyebrow" }, "Haderslev Marineforening"), h("h1", {}, "Vagtliste " + overskrift),
       fakta ? h("p", { class: "fakta" }, fakta) : null, h("p", { class: "fakta lille-dato" }, udskrevet)));
@@ -138,6 +135,10 @@ function bygUdskrift() {
   for (const v of vagter) { const n = halvaarNoegle(v.dato); if (!sider.has(n)) sider.set(n, []); sider.get(n).push(v); }
   for (const [n, sideVagter] of sider) {
     const overskrift = periode && !periode.startsWith("H") ? $("#u-periode").selectedOptions[0].textContent : `${halvaarNavn(n)} (${halvaarMaaneder(n)})`;
+    // Det fælles (fx tid og sted) findes for hvert halvår for sig
+    const fTitel = faelles(sideVagter, "titel"), fTid = faelles(sideVagter, "tid"), fSted = faelles(sideVagter, "sted");
+    const afviger = (v) => (fTitel !== null && v.titel !== fTitel) || (fTid !== null && (v.tid || "") !== fTid) || (fSted !== null && (v.sted || "") !== fSted);
+    const fakta = [fTitel, fTid ? "kl. " + fmtTid(fTid) : null, fSted].filter(Boolean).join(" · ") + (sideVagter.some(afviger) ? " (andet står ved datoen)" : "");
     const spalter = h("div", { class: "print-maaneder" });
     for (const gruppe of grupperEfterMaaned(sideVagter)) {
       const tb = h("tbody");
@@ -152,15 +153,14 @@ function bygUdskrift() {
       }
       spalter.append(h("section", { class: "print-maaned" }, h("h2", {}, gruppe.maaned), h("table", { class: "vagtliste kompakt" }, tb)));
     }
-    ark.append(h("section", { class: "print-side" }, hoved(overskrift), spalter,
+    ark.append(h("section", { class: "print-side" }, hoved(overskrift, fakta), spalter,
       h("p", { class: "print-fod" }, "Skriv dig på en ledig streg, eller sæt flueben på haderslevmarineforening.dk/vagter. Spørgsmål: kontakt bestyrelsen.")));
   }
   tilpasSider(ark);
 }
 
-// For hver side: find den største skrift, der får siden på én A4 (prøv 1, 2 og 3 spalter).
-// Alle sider får samme skriftstørrelse (den mindste), så de ser ens ud. Til sidst fordeles den
-// plads, der er tilbage, som ekstra højde på linjerne, så hvert halvår fylder hele A4-siden.
+// For hver side for sig: find den største skrift, der får siden på én A4 (prøv 1, 2 og 3 spalter).
+// Til sidst fordeles den plads, der er tilbage, som ekstra højde på linjerne, så hvert halvår fylder hele A4-siden.
 function tilpasSider(ark) {
   ark.classList.add("maaler");
   ark.style.width = A4_BREDDE + "px";
@@ -174,14 +174,14 @@ function tilpasSider(ark) {
     for (const spalter of antal > 10 ? [2, 3] : [1, 2]) {
       for (let pt = 22; pt >= 6; pt -= 0.25) {
         saet(spalter, pt);
-        if (side.scrollHeight <= maks) { if (!bedst || pt > bedst.pt) bedst = { spalter, pt }; break; }
+        // Færre spalter er pænere (navne deles ikke), så flere spalter vælges kun, hvis skriften bliver over 2 pt større
+        if (side.scrollHeight <= maks) { if (!bedst || pt > bedst.pt + 2) bedst = { spalter, pt }; break; }
       }
     }
     valg.push({ side, saet, bedst: bedst || { spalter: 3, pt: 6 } });
   }
-  const pt = Math.min(...valg.map((v) => v.bedst.pt));
   for (const v of valg) {
-    v.saet(v.bedst.spalter, pt);
+    v.saet(v.bedst.spalter, v.bedst.pt);
     // Mest mulig ekstra luft pr. linje (højst 30 px), uden at siden bliver for høj
     let lav = 0, hoej = 30;
     for (let i = 0; i < 12; i++) {
