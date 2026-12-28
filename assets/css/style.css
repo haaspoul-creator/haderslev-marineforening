@@ -681,7 +681,8 @@ table.oversigt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .print-maaned h2::after { display: none; }
 table.vagtliste.kompakt { width: 100%; border-collapse: collapse; }
 .vagtliste.kompakt td { border: 1px solid #777; padding: calc(.2em + var(--luft, 0px) / 2) .45em; vertical-align: top; font-size: .875em; line-height: 1.3; color: #000; }
-.vagtliste.kompakt td.dato { width: 38%; font-weight: 600; }
+.vagtliste.kompakt td.dato { width: 38%; font-weight: 600; white-space: nowrap; }
+.vagtliste.kompakt td.dato .ekstra { white-space: normal; }
 .vagtliste.kompakt .ekstra { font-weight: 400; font-size: .8em; color: #333; }
 .vagtliste.kompakt .navn { display: block; }
 .vagtliste.kompakt .ledig { display: block; height: 1.25em; border-bottom: 1px solid #000; }

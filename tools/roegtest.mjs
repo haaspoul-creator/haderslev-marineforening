@@ -218,6 +218,20 @@ try {
   await gaest.goto(B + "/om-os/");
   await gaest.waitForSelector("#referater a.pdf-link");
   tjek("alle kan se referatet på Om os (uden admin-boks)", (await gaest.textContent("#referater")).includes("12. marts 2026") && await gaest.locator("#ref-admin").isHidden());
+  // Vagtliste: et helt halvår skal udskrives på præcis én A4-side
+  const vAar = new Date().getFullYear() + 1;
+  await m.evaluate((aar) => fetch("/api/vagter/loerdage", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ aar, titel: "Lørdagsvagt i Marinestuen", tid: "10:00", sted: "Marinestuen", pladser: 2 }) }), vAar);
+  await m.goto(B + "/vagter/");
+  await m.waitForSelector(`#u-periode option[value="H${vAar}-1"]`, { state: "attached" });
+  await m.selectOption("#u-periode", `H${vAar}-1`);
+  await m.click("#u-print");
+  await m.evaluate(() => document.body.classList.add("udskriv-vagtliste"));
+  const vPdf = await m.pdf({ format: "A4", preferCSSPageSize: true });
+  await m.evaluate(() => document.body.classList.remove("udskriv-vagtliste"));
+  const vSider = (vPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+  const vSkrift = await m.evaluate(() => parseFloat(document.querySelector("#print-vagtliste .print-side").style.fontSize));
+  tjek(`et helt halvår (26 lørdage) udskrives på præcis én A4-side med stor skrift (${vSkrift} pt)`, vSider === 1 && vSkrift >= 12);
 } catch (e) {
   console.error("FEJL undervejs:", e.message.split("\n")[0]);
   fejl++;
