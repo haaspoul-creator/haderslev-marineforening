@@ -231,7 +231,12 @@ try {
   await m.evaluate(() => document.body.classList.remove("udskriv-vagtliste"));
   const vSider = (vPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
   const vSkrift = await m.evaluate(() => parseFloat(document.querySelector("#print-vagtliste .print-side").style.fontSize));
-  tjek(`et helt halvår (26 lørdage) udskrives på præcis én A4-side med stor skrift (${vSkrift} pt)`, vSider === 1 && vSkrift >= 12);
+  const vSpalter = await m.evaluate(() => document.querySelector("#print-vagtliste .print-maaneder").className);
+  tjek(`et helt halvår (26 lørdage) udskrives på præcis én A4-side med stor skrift (${vSkrift} pt) i 2 spalter`, vSider === 1 && vSkrift >= 12 && vSpalter.includes("to-spalter"));
+  await m.selectOption("#u-periode", "");
+  await m.click("#u-print");
+  const alleSpalter = await m.evaluate(() => [...document.querySelectorAll("#print-vagtliste .print-side")].filter((x) => x.querySelectorAll("tr").length > 10).map((x) => x.querySelector(".print-maaneder").className));
+  tjek("begge halvår bruger 2 spalter", alleSpalter.length >= 2 && alleSpalter.every((k) => k.includes("to-spalter")));
 } catch (e) {
   console.error("FEJL undervejs:", e.message.split("\n")[0]);
   fejl++;
